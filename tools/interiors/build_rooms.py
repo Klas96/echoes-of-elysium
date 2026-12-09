@@ -787,6 +787,11 @@ W_NOODLE_S_MID, W_NOODLE_S_BASE = 218, 219
 W_NOODLE_S_E, W_NOODLE_S_MID_E, W_NOODLE_S_BASE_E, W_NOODLE_C_E = 220, 221, 222, 223
 NOODLE_STRIP_TOP0, NOODLE_STRIP_MID0, NOODLE_STRIP_BASE0 = 182, 194, 206
 NOODLE_STRIP_COLS = 12
+# Pond grotto continuous strip + tall cutaway (assemble_grotto_gen) — 12 cols.
+W_CAVE_S_MID, W_CAVE_S_BASE = 260, 261
+W_CAVE_S_E, W_CAVE_S_MID_E, W_CAVE_S_BASE_E, W_CAVE_C_E = 262, 263, 264, 265
+GROTTO_STRIP_TOP0, GROTTO_STRIP_MID0, GROTTO_STRIP_BASE0 = 224, 236, 248
+GROTTO_STRIP_COLS = 12
 
 WALLS = (
     set(range(16, 40))
@@ -794,6 +799,7 @@ WALLS = (
     | set(range(80, 122))
     | set(range(128, 182))
     | set(range(182, 224))
+    | set(range(224, 266))
 )
 SOLID_FLOOR = WALLS | {POOL}
 SOLID_PROPS = {
@@ -1511,40 +1517,90 @@ def archive() -> dict:
 
 
 def grotto() -> dict:
-    F, P = shell(W_CAVE, W_CAVE_S, W_CAVE_C, CAVE, MAT_CAVE, J_CAVE_L, J_CAVE_R)
-    F[0][2] = W_DRIP
-    F[0][3] = W_DRIP
-    vary(F, CAVE, CAVE2)
-    for x in range(5, 9):
-        F[4][x] = POOL
-    F[3][3] = MOSS_F
-    F[3][4] = MOSS_F
-    P[1][6] = CRYSTAL
-    P[2][2] = ROCK
-    P[2][9] = ROCK
-    P[3][1] = FERN
-    P[3][10] = FERN
-    P[5][1] = ROCK
-    P[5][10] = ROCK
-    return room(
-        "pond_grotto",
-        "Pond grotto: a lit cave by the water",
-        F, P,
-        [
-            {"id": "pond_fragment", "rect": [6, 1, 1, 1], "kind": "clue",
-             "note": "A memory fragment rests in the crystal alcove."},
-            {"id": "drip_wall", "rect": [2, 0, 2, 1], "kind": "flavour",
-             "note": "Water ticks from the stone. The Light still hums in the moss."},
-            {"id": "pool_edge", "rect": [5, 4, 4, 1], "kind": "flavour",
-             "note": "A shallow pool mirrors the mouth you came through."},
-        ],
-        [],
-        [
-            {"tile": [6, 1], "kind": "cyan"},
-            {"tile": [3, 3], "kind": "cyan"},
-            {"tile": [9, 2], "kind": "warm"},
-        ],
-    )
+    """Pond grotto: tall mossy-rock room-box N face + void cutaway sides.
+
+    Face tiles come from a sliced AI strip (aligned stone rows); cyan drip
+    alcoves sit low in the strip. Props sit south of the tall face.
+    """
+    with room_size(12, 10):
+        F, P = shell(W_CAVE, W_CAVE_S, W_CAVE_C, CAVE, MAT_CAVE, J_CAVE_L, J_CAVE_R)
+        for x in range(GROTTO_STRIP_COLS):
+            F[0][x] = GROTTO_STRIP_TOP0 + x
+            F[1][x] = GROTTO_STRIP_MID0 + x
+            F[2][x] = GROTTO_STRIP_BASE0 + x
+        for y, west, east in (
+            (0, W_CAVE_C, W_CAVE_C_E),
+            (1, W_CAVE_S_MID, W_CAVE_S_MID_E),
+            (2, W_CAVE_S_BASE, W_CAVE_S_BASE_E),
+        ):
+            F[y][0] = west
+            F[y][W - 1] = east
+        for y in range(3, H):
+            if F[y][0] == W_CAVE_S:
+                F[y][0] = W_CAVE_S_MID
+            if F[y][W - 1] == W_CAVE_S:
+                F[y][W - 1] = W_CAVE_S_MID_E
+        for y, x, tid in (
+            (H - 2, 0, W_CAVE_C),
+            (H - 1, 0, W_CAVE_C),
+            (H - 2, W - 1, W_CAVE_C_E),
+            (H - 1, W - 1, W_CAVE_C_E),
+        ):
+            F[y][x] = tid
+        for x in range(1, W - 1):
+            if F[H - 2][x] not in (CAVE, CAVE2):
+                F[H - 2][x] = W_CAVE
+            if F[H - 1][x] not in (MAT_CAVE, J_CAVE_L, J_CAVE_R):
+                F[H - 1][x] = W_CAVE
+        meta_path = GEN_SRC / "grotto" / "wall_strip_meta.json"
+        drip_cols = [3, 8]
+        meta: dict = {}
+        if meta_path.is_file():
+            meta = json.loads(meta_path.read_text())
+            drip_cols = [int(c) for c in meta.get("drip_cols", drip_cols)]
+        primary = int(meta.get("primary_drip", drip_cols[0] if drip_cols else 4))
+        # Strip mid/base already carry drip alcoves — do not stamp W_DRIP over them.
+        vary(F, CAVE, CAVE2)
+        # Pool + moss on the floor south of the tall wall.
+        for x in range(5, 9):
+            F[5][x] = POOL
+        F[4][3] = MOSS_F
+        F[4][4] = MOSS_F
+        # Props south of tall face (row 3+). Keep primary drip approachable.
+        crystal_x = 6 if primary != 6 else 5
+        P[3][crystal_x] = CRYSTAL
+        if 2 != primary:
+            P[3][2] = ROCK
+        else:
+            P[3][1] = ROCK
+        if 9 != primary:
+            P[3][9] = ROCK
+        else:
+            P[3][10] = ROCK
+        P[4][1] = FERN
+        P[4][10] = FERN
+        P[6][1] = ROCK
+        P[6][10] = ROCK
+        return room(
+            "pond_grotto",
+            "Pond grotto: a lit cave by the water",
+            F, P,
+            [
+                {"id": "pond_fragment", "rect": [crystal_x, 3, 1, 1], "kind": "clue",
+                 "note": "A memory fragment rests in the crystal alcove."},
+                {"id": "drip_wall", "rect": [primary, 2, 1, 1], "kind": "flavour",
+                 "note": "Water ticks from the stone. The Light still hums in the moss."},
+                {"id": "pool_edge", "rect": [5, 5, 4, 1], "kind": "flavour",
+                 "note": "A shallow pool mirrors the mouth you came through."},
+            ],
+            [],
+            [
+                {"tile": [crystal_x, 3], "kind": "cyan"},
+                {"tile": [primary, 1], "kind": "cyan"},
+                {"tile": [3, 4], "kind": "cyan"},
+                {"tile": [9, 3], "kind": "warm"},
+            ],
+        )
 
 
 def dump(obj, indent: int = 0) -> str:
