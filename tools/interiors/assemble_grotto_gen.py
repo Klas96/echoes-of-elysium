@@ -478,15 +478,21 @@ def prop_tile(src: Path, tid: int, *, pad: float = 0.12) -> Image.Image:
 
 
 def assemble_props() -> dict[int, Image.Image]:
+    # Crystal = canonical purple memory shard (sprites/fragment.png), not a
+    # custom cyan grotto crystal — matches overworld FragmentPickup / RoomMemoryFragment.
+    fragment = ROOT / "assets" / "images" / "sprites" / "fragment.png"
+    if not fragment.exists():
+        raise FileNotFoundError(f"missing memory shard sprite: {fragment}")
     # One object per cell; extra pad keeps silhouette inside the ≥2px rim.
     mapping = {
-        CRYSTAL: ("grotto_crystal.jpg", 0.14),
         ROCK: ("grotto_rock.jpg", 0.14),
         FERN: ("grotto_fern.jpg", 0.14),
     }
     out = {
         tid: prop_tile(GEN / name, tid, pad=pad) for tid, (name, pad) in mapping.items()
     }
+    # Already 32×32 purple shard — hard post-pass only (no re-gen invent).
+    out[CRYSTAL] = prop_tile(fragment, CRYSTAL, pad=0.06)
     out[MAT_CAVE] = mat_tile(GEN / "grotto_doormat.jpg")
     out[POOL] = opaque_source_tile(GEN / "grotto_pool.jpg")
     out[MOSS_F] = opaque_source_tile(GEN / "grotto_moss.jpg")

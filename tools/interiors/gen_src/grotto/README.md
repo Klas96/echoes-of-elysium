@@ -31,8 +31,10 @@ Playbook: store `docs/interior-pixel-art-lessons.md`.
 - `grotto_floor_sheet.jpg` — dark slate paving (full-bleed; assemble fills
   gutters so tiles have no black seams)
 - `grotto_pool.jpg` / `grotto_moss.jpg` — opaque floor accents
-- Props (one object each): crystal, rock, fern; opaque warm-olive doormat
-  (`MAT_CAVE`)
+- Props (one object each): rock, fern; opaque warm-olive doormat (`MAT_CAVE`)
+- **Crystal (58)** = canonical purple memory shard
+  `assets/images/sprites/fragment.png` (same as overworld FragmentPickup /
+  RoomMemoryFragment) — hard post-pass only; do not invent a cyan grotto crystal
 - Props: binary alpha; exterior-only void flood; fill interior holes; 1px ink;
   **≥2px inset** for every prop; lift rock midtones vs dark floor
 
