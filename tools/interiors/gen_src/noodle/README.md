@@ -26,6 +26,9 @@ intermediates are **not** written. Playbook:
 - Props (hard NN): pots, tin, crate, fridge, bowl, stool, barrel
 - **Do not emit** shared `COUNTER` (40) — tea owns that id in load order; wood
   tea counter reads fine on the pass. Doormat stays shared `MAT` (12)
+- Props: binary alpha only; clear **exterior** void (border flood) — never punch
+  dark interior pixels; fill interior alpha holes; snap silhouette to a 1px ink
+  outline (no soft anti-aliased fringe). Same habit for future interiors.
 
 ## Exterior boundary
 

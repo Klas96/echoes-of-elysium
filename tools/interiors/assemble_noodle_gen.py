@@ -47,27 +47,42 @@ NOODLE_STRIP_TOP0, NOODLE_STRIP_MID0, NOODLE_STRIP_BASE0 = 182, 194, 206
 NOODLE_STRIP_COLS = 12
 
 
-def hard_pixel(im: Image.Image, size: int = T, colours: int = 16) -> Image.Image:
+INK = (16, 10, 8, 255)
+
+
+def binary_alpha(im: Image.Image, threshold: int = 128) -> Image.Image:
+    """Snap every pixel to fully opaque or fully transparent — no soft fringes."""
     im = im.convert("RGBA")
-    out = im.resize((size, size), Image.Resampling.NEAREST)
-    px = out.load()
-    for y in range(size):
-        for x in range(size):
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
             r, g, b, a = px[x, y]
-            px[x, y] = (r, g, b, 255 if a >= 128 else 0)
+            px[x, y] = (r, g, b, 255 if a >= threshold else 0)
+    return im
+
+
+def hard_pixel(im: Image.Image, size: int = T, colours: int = 16) -> Image.Image:
+    im = binary_alpha(im.convert("RGBA"))
+    out = im.resize((size, size), Image.Resampling.NEAREST)
+    out = binary_alpha(out)
     rgb = out.convert("RGB").quantize(colors=colours, method=Image.Quantize.MEDIANCUT)
     rgb = rgb.convert("RGBA")
     src_a = out.split()[-1]
     r, g, b, _ = rgb.split()
-    return Image.merge("RGBA", (r, g, b, src_a))
+    return binary_alpha(Image.merge("RGBA", (r, g, b, src_a)))
 
 
 def opaque_tile(im: Image.Image, size: int = T) -> Image.Image:
+    """Wall/floor cells: hard NN + force every texel opaque (no accidental alpha).
+
+    Side cutaway keeps pure-black void as opaque black (room bake sits on black).
+    Face/floor content must not carry semi-transparent texels.
+    """
     out = hard_pixel(im, size=size, colours=16)
     px = out.load()
     for y in range(size):
         for x in range(size):
-            r, g, b, a = px[x, y]
+            r, g, b, _a = px[x, y]
             px[x, y] = (r, g, b, 255)
     return out
 
@@ -283,28 +298,124 @@ def slice_floor(src: Path) -> dict[int, Image.Image]:
     return {NOODLE: a, NOODLE2: b}
 
 
-def clear_dark_bg(im: Image.Image) -> Image.Image:
+def _is_exterior_void(r: int, g: int, b: int, a: int) -> bool:
+    """True for clear / pure-black / flat near-black that belongs outside the prop."""
+    if a < 128:
+        return True
+    if r < 22 and g < 22 and b < 22:
+        return True
+    if r < 36 and g < 36 and b < 36 and max(r, g, b) - min(r, g, b) < 6:
+        return True
+    return False
+
+
+def clear_exterior_void(im: Image.Image) -> Image.Image:
+    """Clear only void connected to the tile border — never punch interior holes."""
+    im = binary_alpha(im.convert("RGBA"))
+    px = im.load()
+    w, h = im.size
+    stack: list[tuple[int, int]] = []
+    seen = [[False] * w for _ in range(h)]
+    for x in range(w):
+        stack.append((x, 0))
+        stack.append((x, h - 1))
+    for y in range(h):
+        stack.append((0, y))
+        stack.append((w - 1, y))
+    while stack:
+        x, y = stack.pop()
+        if x < 0 or y < 0 or x >= w or y >= h or seen[y][x]:
+            continue
+        seen[y][x] = True
+        r, g, b, a = px[x, y]
+        if not _is_exterior_void(r, g, b, a):
+            continue
+        px[x, y] = (0, 0, 0, 0)
+        stack.extend(((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
+    return im
+
+
+def fill_interior_holes(im: Image.Image) -> Image.Image:
+    """Fill accidental transparent pockets inside the opaque silhouette."""
     im = im.convert("RGBA")
     px = im.load()
-    for y in range(im.height):
-        for x in range(im.width):
-            r, g, b, a = px[x, y]
-            if a == 0:
+    w, h = im.size
+    # Mark exterior void reachable from the border through transparent cells.
+    exterior = [[False] * w for _ in range(h)]
+    stack: list[tuple[int, int]] = []
+    for x in range(w):
+        stack.append((x, 0))
+        stack.append((x, h - 1))
+    for y in range(h):
+        stack.append((0, y))
+        stack.append((w - 1, y))
+    while stack:
+        x, y = stack.pop()
+        if x < 0 or y < 0 or x >= w or y >= h or exterior[y][x]:
+            continue
+        if px[x, y][3] != 0:
+            continue
+        exterior[y][x] = True
+        stack.extend(((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
+    # Any remaining transparent cell is an interior hole — fill from neighbours.
+    changed = True
+    while changed:
+        changed = False
+        for y in range(h):
+            for x in range(w):
+                if px[x, y][3] != 0 or exterior[y][x]:
+                    continue
+                fill = None
+                for yy in range(max(0, y - 2), min(h, y + 3)):
+                    for xx in range(max(0, x - 2), min(w, x + 3)):
+                        rr, gg, bb, aa = px[xx, yy]
+                        if aa == 255 and not (rr < 18 and gg < 18 and bb < 18):
+                            fill = (rr, gg, bb, 255)
+                            break
+                    if fill:
+                        break
+                if fill is None:
+                    fill = INK
+                px[x, y] = fill
+                changed = True
+    return im
+
+
+def harden_outline(im: Image.Image) -> Image.Image:
+    """Force a crisp 1px dark outline on silhouette edges (no soft mid-tone fringe)."""
+    im = binary_alpha(im.convert("RGBA"))
+    px = im.load()
+    w, h = im.size
+    edge: list[tuple[int, int]] = []
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] != 255:
                 continue
-            if r < 28 and g < 28 and b < 28:
-                px[x, y] = (0, 0, 0, 0)
-            elif r < 40 and g < 40 and b < 40 and max(r, g, b) - min(r, g, b) < 8:
-                px[x, y] = (0, 0, 0, 0)
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if nx < 0 or ny < 0 or nx >= w or ny >= h or px[nx, ny][3] == 0:
+                    edge.append((x, y))
+                    break
+    for x, y in edge:
+        r, g, b, _a = px[x, y]
+        # Keep already-dark edge pixels; snap lighter fringe to ink.
+        if r > 48 or g > 40 or b > 36:
+            px[x, y] = INK
     return im
 
 
 def prop_tile(src: Path, tid: int) -> Image.Image:
+    """Hard NN prop: binary alpha, no interior holes, crisp dark outline."""
     with tempfile.TemporaryDirectory(prefix=f"noodle_prop_{tid}_") as tmpdir:
         tmp = Path(tmpdir) / f"{tid}.png"
         pixelize(src, tmp, T, T, pad=0.08, soft_fit=False)
-        raw = clear_dark_bg(Image.open(tmp).convert("RGBA"))
-    out = hard_pixel(raw, size=T, colours=12)
-    return clear_dark_bg(out)
+        raw = Image.open(tmp).convert("RGBA")
+    out = clear_exterior_void(raw)
+    out = fill_interior_holes(out)
+    out = hard_pixel(out, size=T, colours=10)
+    out = fill_interior_holes(out)
+    out = harden_outline(out)
+    return binary_alpha(out)
 
 
 def assemble_props() -> dict[int, Image.Image]:
