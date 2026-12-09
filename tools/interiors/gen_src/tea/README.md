@@ -28,6 +28,8 @@ intermediates are **not** written. Playbook:
 - Props (EOE-105 hard post-pass): counter, urn, table, cushion, screen,
   nightstand, rug, mat, continuous bed — binary alpha, ≥2px inset, 1px ink,
   dark walnut contrast vs honey oak floor
+- Continuous bed: hard post-pass on full 32×64 **then** split — never inset
+  head/foot alone (that opens a mid gap / “cut in half”)
 - Cabin plant (48) — tea does not emit plant tiles
 - Rug (63): opaque; tea loads after cabin in `build_rooms` so the hub rug wins
 

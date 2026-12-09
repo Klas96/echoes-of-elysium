@@ -28,7 +28,7 @@ TILES = GEN / "tiles"
 OUT_SHEET = ROOT / "assets" / "images" / "interiors" / "tileset.png"
 SYS_TOOLS = ROOT / "tools"
 sys.path.insert(0, str(SYS_TOOLS))
-from pixelize_gen import pixelize, pixelize_stack_pair  # noqa: E402
+from pixelize_gen import pixelize, pixelize_rgba  # noqa: E402
 
 T = 32
 COLS = 16
@@ -456,20 +456,37 @@ def prop_tile(src: Path, tid: int, *, pad: float = 0.12) -> Image.Image:
     return binary_alpha(out)
 
 
+def hard_pixel_rect(im: Image.Image, colours: int = 12) -> Image.Image:
+    """Binary alpha + palette snap without forcing a square resize (beds are 32×64)."""
+    im = binary_alpha(im.convert("RGBA"))
+    rgb = im.convert("RGB").quantize(colors=colours, method=Image.Quantize.MEDIANCUT)
+    rgb = rgb.convert("RGBA")
+    src_a = im.split()[-1]
+    r, g, b, _ = rgb.split()
+    return binary_alpha(Image.merge("RGBA", (r, g, b, src_a)))
+
+
 def bed_pair(src: Path) -> tuple[Image.Image, Image.Image]:
-    """Continuous AI bed → hard 32×64 NN → head/foot with inset + ink."""
-    head, foot = pixelize_stack_pair(src, T, pad=0.06, soft_fit=False)
+    """One continuous AI bed → hard 32×64 with ≥2px outer inset → split head/foot.
 
-    def _finish(half: Image.Image) -> Image.Image:
-        out = clear_exterior_void(half)
-        out = fill_interior_holes(out)
-        out = hard_pixel(out, size=T, colours=12)
-        out = fill_interior_holes(out)
-        out = ensure_inset(out, margin=2)
-        out = harden_outline(out)
-        return binary_alpha(out)
-
-    return _finish(head), _finish(foot)
+    Post-pass runs on the full tall sprite so the mid join stays continuous (#132).
+    Never ensure_inset each half alone — that shrinks them apart and reads as a
+    bed cut in half. Outer silhouette keeps ≥2px inset; halves may touch the
+    artificial mid edge so the quilt continues across tiles.
+    """
+    # cover=False: fit the full silhouette inside the padded box (no edge crop).
+    full = pixelize_rgba(src, T, T * 2, pad=0.08, cover=False, soft_fit=False)
+    full = clear_exterior_void(full)
+    full = fill_interior_holes(full)
+    full = hard_pixel_rect(full, colours=12)
+    full = fill_interior_holes(full)
+    full = ensure_inset(full, margin=2)
+    full = harden_outline(full)
+    full = binary_alpha(full)
+    assert full.size == (T, T * 2), full.size
+    head = full.crop((0, 0, T, T))
+    foot = full.crop((0, T, T, T * 2))
+    return head, foot
 
 
 def mat_tile(src: Path) -> Image.Image:
