@@ -792,6 +792,11 @@ W_CAVE_S_MID, W_CAVE_S_BASE = 260, 261
 W_CAVE_S_E, W_CAVE_S_MID_E, W_CAVE_S_BASE_E, W_CAVE_C_E = 262, 263, 264, 265
 GROTTO_STRIP_TOP0, GROTTO_STRIP_MID0, GROTTO_STRIP_BASE0 = 224, 236, 248
 GROTTO_STRIP_COLS = 12
+# Archive library continuous strip + tall cutaway (assemble_archive_gen) — 12 cols.
+W_BOOKS_S_MID, W_BOOKS_S_BASE = 302, 303
+W_BOOKS_S_E, W_BOOKS_S_MID_E, W_BOOKS_S_BASE_E, W_BOOKS_C_E = 304, 305, 306, 307
+ARCHIVE_STRIP_TOP0, ARCHIVE_STRIP_MID0, ARCHIVE_STRIP_BASE0 = 266, 278, 290
+ARCHIVE_STRIP_COLS = 12
 
 WALLS = (
     set(range(16, 40))
@@ -800,6 +805,7 @@ WALLS = (
     | set(range(128, 182))
     | set(range(182, 224))
     | set(range(224, 266))
+    | set(range(266, 308))
 )
 SOLID_FLOOR = WALLS | {POOL}
 SOLID_PROPS = {
@@ -1481,39 +1487,107 @@ def ranger() -> dict:
 
 
 def archive() -> dict:
-    F, P = shell(W_BOOKS, W_BOOKS_S, W_BOOKS_C, STONE, MAT_ARCHIVE, J_BOOK_L, J_BOOK_R)
-    vary(F, STONE, STONE2)
-    P[1][9] = LECTERN
-    P[2][2] = GLYPH
-    P[2][5] = DESK
-    P[2][6] = LAMP
-    return room(
-        "archive_library",
-        "Archive library (Archive Square, opened by the Archivist's seal)",
-        F, P,
-        [
-            {"id": "book_choosing", "rect": [1, 0, 10, 1], "kind": "lore",
-             "note": "Shelves: The Choosing. 'The Aetherians did not lose a war. They declined one.'"},
-            {"id": "book_lattice_keys", "rect": [9, 1, 1, 1], "kind": "lore",
-             "note": "Lectern tome: Lattice Keys. 'A keystone fits only a gate that remembers it.' (Ruins gate hint)"},
-            {"id": "book_field_notes", "rect": [2, 2, 1, 1], "kind": "clue",
-             "note": "Glyph pedestal: Field Notes, author unknown -> clue for the optional City fragment in the West Yard"},
-            {"id": "merge_draft", "rect": [5, 2, 1, 1], "kind": "clue",
-             "note": "First Memory Draft on the reading desk — voluntary merge choosings. TAKE triggers archive_ash."},
-            {"id": "reading_lamp", "rect": [6, 2, 1, 1], "kind": "flavour",
-             "note": "'A lamp still lit. Someone was here not long ago.'"},
-            {"id": "archivist", "rect": [10, 3, 1, 1], "kind": "npc",
-             "note": "The Archivist"},
-        ],
-        [
-            {"name": "archivist", "sprite": "archivist", "tile": [10, 3], "role": "keeper",
-             "note": "'Few walk in here who aren't already dust. Read gently.'"},
-        ],
-        [
-            {"tile": [6, 2], "kind": "warm"},
-            {"tile": [2, 2], "kind": "cyan"},
-        ],
-    )
+    """Archive library: tall sandstone room-box N face + void cutaway sides.
+
+    Face tiles come from a sliced AI strip matching the exterior tan masonry;
+    purple lattice windows and bookshelf alcoves sit low in the strip. Props
+    sit south of the tall face. Exterior archive_library building untouched.
+    """
+    with room_size(12, 10):
+        F, P = shell(W_BOOKS, W_BOOKS_S, W_BOOKS_C, STONE, MAT_ARCHIVE, J_BOOK_L, J_BOOK_R)
+        for x in range(ARCHIVE_STRIP_COLS):
+            F[0][x] = ARCHIVE_STRIP_TOP0 + x
+            F[1][x] = ARCHIVE_STRIP_MID0 + x
+            F[2][x] = ARCHIVE_STRIP_BASE0 + x
+        for y, west, east in (
+            (0, W_BOOKS_C, W_BOOKS_C_E),
+            (1, W_BOOKS_S_MID, W_BOOKS_S_MID_E),
+            (2, W_BOOKS_S_BASE, W_BOOKS_S_BASE_E),
+        ):
+            F[y][0] = west
+            F[y][W - 1] = east
+        for y in range(3, H):
+            if F[y][0] == W_BOOKS_S:
+                F[y][0] = W_BOOKS_S_MID
+            if F[y][W - 1] == W_BOOKS_S:
+                F[y][W - 1] = W_BOOKS_S_MID_E
+        for y, x, tid in (
+            (H - 2, 0, W_BOOKS_C),
+            (H - 1, 0, W_BOOKS_C),
+            (H - 2, W - 1, W_BOOKS_C_E),
+            (H - 1, W - 1, W_BOOKS_C_E),
+        ):
+            F[y][x] = tid
+        for x in range(1, W - 1):
+            if F[H - 2][x] not in (STONE, STONE2):
+                F[H - 2][x] = W_BOOKS
+            if F[H - 1][x] not in (MAT_ARCHIVE, J_BOOK_L, J_BOOK_R):
+                F[H - 1][x] = W_BOOKS
+        meta_path = GEN_SRC / "archive" / "wall_strip_meta.json"
+        win_cols = [3, 8]
+        book_cols = [2, 6]
+        meta: dict = {}
+        if meta_path.is_file():
+            meta = json.loads(meta_path.read_text())
+            win_cols = [int(c) for c in meta.get("window_cols", win_cols)]
+            book_cols = [int(c) for c in meta.get("book_cols", book_cols)]
+        primary = int(meta.get("primary_window", win_cols[0] if win_cols else 4))
+        # Strip mid/base already carry purple windows / shelves — do not stamp.
+        vary(F, STONE, STONE2)
+        # Quiet purple runner on the floor south of the tall wall.
+        for x in range(4, 8):
+            F[5][x] = ARCHIVE_RUG
+        # Props south of tall face (row 3+). Keep primary window approachable —
+        # never seal the tile under a window between a prop and the E/W wall.
+        reserved = {primary, 0, W - 1}
+
+        def _free(cands: list[int]) -> int:
+            for x in cands:
+                if x not in reserved and 1 <= x <= W - 2:
+                    reserved.add(x)
+                    return x
+            raise SystemExit(f"archive_library: no free prop column among {cands}")
+
+        lectern_x = _free([9, 8, 10, 7])
+        glyph_x = _free([2, 1, 3])
+        desk_x = _free([5, 4, 6])
+        lamp_x = _free([desk_x + 1, desk_x - 1, 7, 6])
+        P[3][lectern_x] = LECTERN
+        P[3][glyph_x] = GLYPH
+        P[3][desk_x] = DESK
+        P[3][lamp_x] = LAMP
+        # Archivist stands south of props, not under a window column.
+        npc_x = _free([10, 9, 8, 7, 3])
+        return room(
+            "archive_library",
+            "Archive library (Archive Square, opened by the Archivist's seal)",
+            F, P,
+            [
+                {"id": "book_choosing", "rect": [1, 0, 10, 3], "kind": "lore",
+                 "note": "Shelves: The Choosing. 'The Aetherians did not lose a war. They declined one.'"},
+                {"id": "book_lattice_keys", "rect": [lectern_x, 3, 1, 1], "kind": "lore",
+                 "note": "Lectern tome: Lattice Keys. 'A keystone fits only a gate that remembers it.' (Ruins gate hint)"},
+                {"id": "book_field_notes", "rect": [glyph_x, 3, 1, 1], "kind": "clue",
+                 "note": "Glyph pedestal: Field Notes, author unknown -> clue for the optional City fragment in the West Yard"},
+                {"id": "merge_draft", "rect": [desk_x, 3, 1, 1], "kind": "clue",
+                 "note": "First Memory Draft on the reading desk — voluntary merge choosings. TAKE triggers archive_ash."},
+                {"id": "reading_lamp", "rect": [lamp_x, 3, 1, 1], "kind": "flavour",
+                 "note": "'A lamp still lit. Someone was here not long ago.'"},
+                {"id": "window_glow", "rect": [primary, 2, 1, 1], "kind": "flavour",
+                 "note": "'Purple lattice-light pools on the baseboard. Outside, Archive Square hums under the dome.'"},
+                {"id": "archivist", "rect": [npc_x, 5, 1, 1], "kind": "npc",
+                 "note": "The Archivist"},
+            ],
+            [
+                {"name": "archivist", "sprite": "archivist", "tile": [npc_x, 5], "role": "keeper",
+                 "note": "'Few walk in here who aren't already dust. Read gently.'"},
+            ],
+            [
+                {"tile": [lamp_x, 3], "kind": "warm"},
+                {"tile": [glyph_x, 3], "kind": "cyan"},
+                {"tile": [primary, 1], "kind": "neon"},
+            ],
+        )
 
 
 def grotto() -> dict:
