@@ -1,11 +1,17 @@
 # Pond grotto interior sources
 
-AI image-gen JPGs → `assemble_grotto_gen.py` (hard NN 32×32) → `tiles/<id>.png`
-→ `build_rooms.py`.
+Locked default art recipe (2026-12-09):
 
-Gameplay tiles are **only** `tiles/<id>.png` at 32×32. Soft `_raw_*.png`
-intermediates are **not** written. Playbook:
-`docs/interior-pixel-art-lessons.md` (store).
+1. Generate large intentional pixel art (or clean line art).
+2. Nearest-neighbour downsample to true 32×32.
+3. Hard post-pass: binary alpha, 1px ink outlines, no soft fringes,
+   full inset in cell (≥2px), strong value contrast vs floor.
+4. One object per prop cell; don’t invent pixels with Pillow.
+5. Void only outside the room box.
+
+AI JPGs → `assemble_grotto_gen.py` (`soft_fit=False` + post-pass) →
+`tiles/<id>.png` → `build_rooms.py`. Soft `_raw_*.png` are **not** written.
+Playbook: store `docs/interior-pixel-art-lessons.md`.
 
 ## Walls (EOE-71 — cabin / tea / noodle recipe)
 
@@ -25,10 +31,10 @@ intermediates are **not** written. Playbook:
 - `grotto_floor_sheet.jpg` — dark slate paving (full-bleed; assemble fills
   gutters so tiles have no black seams)
 - `grotto_pool.jpg` / `grotto_moss.jpg` — opaque floor accents
-- Props (hard NN): crystal, rock, fern; opaque warm-olive doormat (`MAT_CAVE`)
-- Props: binary alpha only; clear **exterior** void (border flood) — never punch
-  dark interior pixels; fill interior alpha holes; snap silhouette to a 1px ink
-  outline. Rocks/crystal fully inset (≥2px); lift rock midtones vs dark floor.
+- Props (one object each): crystal, rock, fern; opaque warm-olive doormat
+  (`MAT_CAVE`)
+- Props: binary alpha; exterior-only void flood; fill interior holes; 1px ink;
+  **≥2px inset** for every prop; lift rock midtones vs dark floor
 
 ## Exterior boundary
 

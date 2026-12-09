@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """Pixelize AI-gen pond grotto sources into hard 32×32 tile overrides.
 
+Locked default art recipe (2026-12-09):
+  1) AI gen large intentional pixel art (or clean line art)
+  2) nearest-neighbour downsample to true 32×32
+  3) hard post-pass: binary alpha · 1px ink · no soft fringes ·
+     full inset (≥2px) · strong value contrast vs floor
+  4) one object per prop cell — never Pillow-invent pixels
+  5) void only outside the room box
+
 Walls: continuous mossy-rock face strip (`grotto_wall_strip.jpg`) → NEAREST to a
 12×3 grid → slice (aligned rows); cyan drip alcoves stay low in the strip.
 Side cutaway from `grotto_side_strip.jpg` keeps AI black void + thin rock rim.
-Props: AI JPG → hard NN 32×32 with binary alpha, exterior-only void flood,
-interior hole fill, 1px ink outline, fully inset. Opaque doormat. No soft
-`_raw_*`, no Pillow invent. Does not touch the outdoor pond_grotto obstacle.
+Opaque doormat. No soft `_raw_*`. Does not touch outdoor pond_grotto obstacles.
 
 Run:
   python3 tools/interiors/assemble_grotto_gen.py
@@ -453,7 +459,8 @@ def lift_rock_contrast(im: Image.Image) -> Image.Image:
     return im
 
 
-def prop_tile(src: Path, tid: int, *, pad: float = 0.08) -> Image.Image:
+def prop_tile(src: Path, tid: int, *, pad: float = 0.12) -> Image.Image:
+    """Hard NN prop: binary alpha, no interior holes, ≥2px inset, 1px ink."""
     with tempfile.TemporaryDirectory(prefix=f"grotto_prop_{tid}_") as tmpdir:
         tmp = Path(tmpdir) / f"{tid}.png"
         pixelize(src, tmp, T, T, pad=pad, soft_fit=False)
@@ -464,18 +471,18 @@ def prop_tile(src: Path, tid: int, *, pad: float = 0.08) -> Image.Image:
     out = fill_interior_holes(out)
     if tid == ROCK:
         out = lift_rock_contrast(out)
-        out = ensure_inset(out, margin=2)
-    else:
-        out = ensure_inset(out, margin=1 if tid != CRYSTAL else 2)
+    # Locked recipe: every prop fully inset ≥2px in its cell.
+    out = ensure_inset(out, margin=2)
     out = harden_outline(out)
     return binary_alpha(out)
 
 
 def assemble_props() -> dict[int, Image.Image]:
+    # One object per cell; extra pad keeps silhouette inside the ≥2px rim.
     mapping = {
-        CRYSTAL: ("grotto_crystal.jpg", 0.12),
+        CRYSTAL: ("grotto_crystal.jpg", 0.14),
         ROCK: ("grotto_rock.jpg", 0.14),
-        FERN: ("grotto_fern.jpg", 0.10),
+        FERN: ("grotto_fern.jpg", 0.14),
     }
     out = {
         tid: prop_tile(GEN / name, tid, pad=pad) for tid, (name, pad) in mapping.items()
