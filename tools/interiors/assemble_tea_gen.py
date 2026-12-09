@@ -4,8 +4,10 @@
 Walls: continuous wood/paper face strip (`tea_wall_strip.jpg`) → NEAREST to a
 16×3 grid → slice (aligned rows); glowing windows re-seated into one mid cell.
 Side cutaway from `tea_side_strip.jpg` keeps AI black void + thin wood rim.
-Props: AI JPG → hard NN 32×32. Continuous bed → 32×64 hard NN. Opaque doormat.
-No soft `_raw_*`, no Pillow invent. Does not touch the exterior building prop.
+Props: AI JPG → hard NN 32×32 → post-pass (binary alpha, exterior void flood,
+fill holes, ≥2px inset, 1px ink, wood contrast vs honey floor). Continuous bed
+→ 32×64 hard NN. Opaque doormat/rug. No soft `_raw_*`, no Pillow invent.
+Does not touch the exterior building prop.
 
 Run:
   python3 tools/interiors/assemble_tea_gen.py
@@ -26,11 +28,12 @@ TILES = GEN / "tiles"
 OUT_SHEET = ROOT / "assets" / "images" / "interiors" / "tileset.png"
 SYS_TOOLS = ROOT / "tools"
 sys.path.insert(0, str(SYS_TOOLS))
-from pixelize_gen import pixelize, pixelize_stack_pair  # noqa: E402
+from pixelize_gen import pixelize, pixelize_rgba  # noqa: E402
 
 T = 32
 COLS = 16
 MAX_COLOURS = 28
+INK = (16, 10, 8, 255)
 
 WOOD, WOOD2 = 0, 1
 MAT = 12
@@ -50,19 +53,26 @@ TEA_STRIP_TOP0, TEA_STRIP_MID0, TEA_STRIP_BASE0 = 128, 144, 160
 TEA_STRIP_COLS = 16
 
 
-def hard_pixel(im: Image.Image, size: int = T, colours: int = 16) -> Image.Image:
+def binary_alpha(im: Image.Image, threshold: int = 128) -> Image.Image:
+    """Snap every pixel to fully opaque or fully transparent — no soft fringes."""
     im = im.convert("RGBA")
-    out = im.resize((size, size), Image.Resampling.NEAREST)
-    px = out.load()
-    for y in range(size):
-        for x in range(size):
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
             r, g, b, a = px[x, y]
-            px[x, y] = (r, g, b, 255 if a >= 128 else 0)
+            px[x, y] = (r, g, b, 255 if a >= threshold else 0)
+    return im
+
+
+def hard_pixel(im: Image.Image, size: int = T, colours: int = 16) -> Image.Image:
+    im = binary_alpha(im.convert("RGBA"))
+    out = im.resize((size, size), Image.Resampling.NEAREST)
+    out = binary_alpha(out)
     rgb = out.convert("RGB").quantize(colors=colours, method=Image.Quantize.MEDIANCUT)
     rgb = rgb.convert("RGBA")
     src_a = out.split()[-1]
     r, g, b, _ = rgb.split()
-    return Image.merge("RGBA", (r, g, b, src_a))
+    return binary_alpha(Image.merge("RGBA", (r, g, b, src_a)))
 
 
 def opaque_tile(im: Image.Image, size: int = T) -> Image.Image:
@@ -269,61 +279,255 @@ def slice_floor(src: Path) -> dict[int, Image.Image]:
     return {WOOD: a, WOOD2: b}
 
 
-def clear_dark_bg(im: Image.Image) -> Image.Image:
+def _is_exterior_void(r: int, g: int, b: int, a: int) -> bool:
+    """True for clear / pure-black / flat near-black that belongs outside the prop."""
+    if a < 128:
+        return True
+    if r < 22 and g < 22 and b < 22:
+        return True
+    if r < 36 and g < 36 and b < 36 and max(r, g, b) - min(r, g, b) < 6:
+        return True
+    return False
+
+
+def clear_exterior_void(im: Image.Image) -> Image.Image:
+    """Clear only void connected to the tile border — never punch interior holes."""
+    im = binary_alpha(im.convert("RGBA"))
+    px = im.load()
+    w, h = im.size
+    stack: list[tuple[int, int]] = []
+    seen = [[False] * w for _ in range(h)]
+    for x in range(w):
+        stack.append((x, 0))
+        stack.append((x, h - 1))
+    for y in range(h):
+        stack.append((0, y))
+        stack.append((w - 1, y))
+    while stack:
+        x, y = stack.pop()
+        if x < 0 or y < 0 or x >= w or y >= h or seen[y][x]:
+            continue
+        seen[y][x] = True
+        r, g, b, a = px[x, y]
+        if not _is_exterior_void(r, g, b, a):
+            continue
+        px[x, y] = (0, 0, 0, 0)
+        stack.extend(((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
+    return im
+
+
+def fill_interior_holes(im: Image.Image) -> Image.Image:
+    """Fill accidental transparent pockets inside the opaque silhouette."""
     im = im.convert("RGBA")
+    px = im.load()
+    w, h = im.size
+    exterior = [[False] * w for _ in range(h)]
+    stack: list[tuple[int, int]] = []
+    for x in range(w):
+        stack.append((x, 0))
+        stack.append((x, h - 1))
+    for y in range(h):
+        stack.append((0, y))
+        stack.append((w - 1, y))
+    while stack:
+        x, y = stack.pop()
+        if x < 0 or y < 0 or x >= w or y >= h or exterior[y][x]:
+            continue
+        if px[x, y][3] != 0:
+            continue
+        exterior[y][x] = True
+        stack.extend(((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
+    changed = True
+    while changed:
+        changed = False
+        for y in range(h):
+            for x in range(w):
+                if px[x, y][3] != 0 or exterior[y][x]:
+                    continue
+                fill = None
+                for yy in range(max(0, y - 2), min(h, y + 3)):
+                    for xx in range(max(0, x - 2), min(w, x + 3)):
+                        rr, gg, bb, aa = px[xx, yy]
+                        if aa == 255 and not (rr < 18 and gg < 18 and bb < 18):
+                            fill = (rr, gg, bb, 255)
+                            break
+                    if fill:
+                        break
+                if fill is None:
+                    fill = INK
+                px[x, y] = fill
+                changed = True
+    return im
+
+
+def harden_outline(im: Image.Image) -> Image.Image:
+    """Force a crisp 1px dark outline on silhouette edges (no soft mid-tone fringe)."""
+    im = binary_alpha(im.convert("RGBA"))
+    px = im.load()
+    w, h = im.size
+    edge: list[tuple[int, int]] = []
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] != 255:
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if nx < 0 or ny < 0 or nx >= w or ny >= h or px[nx, ny][3] == 0:
+                    edge.append((x, y))
+                    break
+    for x, y in edge:
+        r, g, b, _a = px[x, y]
+        if r > 48 or g > 40 or b > 36:
+            px[x, y] = INK
+    return im
+
+
+def ensure_inset(im: Image.Image, margin: int = 1) -> Image.Image:
+    """Keep the full silhouette inside the cell — no edge clipping."""
+    im = binary_alpha(im.convert("RGBA"))
+    px = im.load()
+    w, h = im.size
+    xs = [x for y in range(h) for x in range(w) if px[x, y][3] == 255]
+    ys = [y for y in range(h) for x in range(w) if px[x, y][3] == 255]
+    if not xs:
+        return im
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    if x0 >= margin and y0 >= margin and x1 < w - margin and y1 < h - margin:
+        return im
+    body = im.crop((x0, y0, x1 + 1, y1 + 1))
+    max_w = max(1, w - 2 * margin)
+    max_h = max(1, h - 2 * margin)
+    bw, bh = body.size
+    scale = min(max_w / bw, max_h / bh)
+    nw = max(1, int(round(bw * scale)))
+    nh = max(1, int(round(bh * scale)))
+    body = body.resize((nw, nh), Image.Resampling.NEAREST)
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ox = (w - nw) // 2
+    oy = (h - nh) // 2
+    out.paste(body, (ox, oy), body)
+    return binary_alpha(out)
+
+
+def deepen_wood_contrast(im: Image.Image) -> Image.Image:
+    """Push light mid-browns darker so walnut props separate from honey oak floor."""
+    im = binary_alpha(im.convert("RGBA"))
     px = im.load()
     for y in range(im.height):
         for x in range(im.width):
             r, g, b, a = px[x, y]
-            if a == 0:
+            if a != 255:
                 continue
-            if r < 28 and g < 28 and b < 28:
-                px[x, y] = (0, 0, 0, 0)
-            elif r < 40 and g < 40 and b < 40 and max(r, g, b) - min(r, g, b) < 8:
-                px[x, y] = (0, 0, 0, 0)
+            if r <= 48 and g <= 40 and b <= 36:
+                continue
+            # Keep brass/gold urn highlights and lamp glow.
+            if r > 170 and g > 110 and b < 110:
+                continue
+            if r > 200 and g > 160 and b < 80:
+                continue
+            # Keep teal cushion / cream screen paper.
+            if g > 120 and b > 120 and r < 140:
+                continue
+            if r > 190 and g > 170 and b > 140:
+                continue
+            # Honey-leaning mid wood that would muddy into floor ~207/148/67.
+            if r > 140 and g > 90 and b < 110:
+                nr = max(40, int(r * 0.62))
+                ng = max(28, int(g * 0.58))
+                nb = max(18, int(b * 0.55))
+                px[x, y] = (nr, ng, nb, 255)
     return im
 
 
-def prop_tile(src: Path, tid: int) -> Image.Image:
+def prop_tile(src: Path, tid: int, *, pad: float = 0.12) -> Image.Image:
+    """Hard NN prop: binary alpha, no interior holes, ≥2px inset, 1px ink."""
     with tempfile.TemporaryDirectory(prefix=f"tea_prop_{tid}_") as tmpdir:
         tmp = Path(tmpdir) / f"{tid}.png"
-        pixelize(src, tmp, T, T, pad=0.08, soft_fit=False)
-        raw = clear_dark_bg(Image.open(tmp).convert("RGBA"))
-    out = hard_pixel(raw, size=T, colours=12)
-    return clear_dark_bg(out)
+        pixelize(src, tmp, T, T, pad=pad, soft_fit=False)
+        raw = Image.open(tmp).convert("RGBA")
+    out = clear_exterior_void(raw)
+    out = fill_interior_holes(out)
+    out = hard_pixel(out, size=T, colours=12)
+    out = fill_interior_holes(out)
+    if tid in (COUNTER, TABLE, NIGHT, URN):
+        out = deepen_wood_contrast(out)
+    out = ensure_inset(out, margin=2)
+    out = harden_outline(out)
+    return binary_alpha(out)
+
+
+def hard_pixel_rect(im: Image.Image, colours: int = 12) -> Image.Image:
+    """Binary alpha + palette snap without forcing a square resize (beds are 32×64)."""
+    im = binary_alpha(im.convert("RGBA"))
+    rgb = im.convert("RGB").quantize(colors=colours, method=Image.Quantize.MEDIANCUT)
+    rgb = rgb.convert("RGBA")
+    src_a = im.split()[-1]
+    r, g, b, _ = rgb.split()
+    return binary_alpha(Image.merge("RGBA", (r, g, b, src_a)))
 
 
 def bed_pair(src: Path) -> tuple[Image.Image, Image.Image]:
-    head, foot = pixelize_stack_pair(src, T, pad=0.02, soft_fit=False)
-    head = hard_pixel(clear_dark_bg(head), size=T, colours=12)
-    foot = hard_pixel(clear_dark_bg(foot), size=T, colours=12)
-    return clear_dark_bg(head), clear_dark_bg(foot)
+    """One continuous AI bed → hard 32×64 with ≥2px outer inset → split head/foot.
+
+    Post-pass runs on the full tall sprite so the mid join stays continuous (#132).
+    Never ensure_inset each half alone — that shrinks them apart and reads as a
+    bed cut in half. Outer silhouette keeps ≥2px inset; halves may touch the
+    artificial mid edge so the quilt continues across tiles.
+    """
+    # cover=False: fit the full silhouette inside the padded box (no edge crop).
+    full = pixelize_rgba(src, T, T * 2, pad=0.08, cover=False, soft_fit=False)
+    full = clear_exterior_void(full)
+    full = fill_interior_holes(full)
+    full = hard_pixel_rect(full, colours=12)
+    full = fill_interior_holes(full)
+    full = ensure_inset(full, margin=2)
+    full = harden_outline(full)
+    full = binary_alpha(full)
+    assert full.size == (T, T * 2), full.size
+    head = full.crop((0, 0, T, T))
+    foot = full.crop((0, T, T, T * 2))
+    return head, foot
 
 
 def mat_tile(src: Path) -> Image.Image:
+    """Doormat must stay opaque (clearing fibers turns the entrance into void)."""
     raw = Image.open(src).convert("RGBA")
     box = find_content_box(raw, dark=18)
     return opaque_tile(raw.crop(box), size=T)
 
 
+def rug_tile(src: Path) -> Image.Image:
+    """Opaque runner cell — neighbouring rug tiles join without alpha holes."""
+    raw = Image.open(src).convert("RGBA")
+    crop = raw.crop(find_content_box(raw, dark=18))
+    side = min(crop.size)
+    left = (crop.width - side) // 2
+    top = (crop.height - side) // 2
+    crop = crop.crop((left, top, left + side, top + side))
+    pad = max(1, int(side * 0.08))
+    inner = crop.crop((pad, pad, side - pad, side - pad))
+    return opaque_tile(inner, size=T)
+
+
 def assemble_props() -> dict[int, Image.Image]:
-    # Keep bed sources unchanged when only redesigning floor/props.
     # Plant (48) stays cabin's (tea does not emit 48). Rug (63) is tea's —
     # build_rooms loads tea after cabin so the hub rug wins without touching plants.
     mapping = {
-        COUNTER: "tea_counter.jpg",
-        URN: "tea_urn.jpg",
-        TABLE: "tea_table.jpg",
-        CUSHION: "tea_cushion.jpg",
-        SCREEN: "tea_screen.jpg",
-        NIGHT: "tea_nightstand.jpg",
-        RUG: "tea_rug.jpg",
+        COUNTER: ("tea_counter.jpg", 0.08),
+        URN: ("tea_urn.jpg", 0.14),
+        TABLE: ("tea_table.jpg", 0.14),
+        CUSHION: ("tea_cushion.jpg", 0.14),
+        SCREEN: ("tea_screen.jpg", 0.12),
+        NIGHT: ("tea_nightstand.jpg", 0.14),
     }
-    out = {tid: prop_tile(GEN / name, tid) for tid, name in mapping.items()}
+    out = {
+        tid: prop_tile(GEN / name, tid, pad=pad) for tid, (name, pad) in mapping.items()
+    }
     bed_src = GEN / "tea_bed_full.jpg"
     if not bed_src.exists():
         raise FileNotFoundError(f"missing continuous bed source: {bed_src}")
     out[BED_H], out[BED_F] = bed_pair(bed_src)
+    out[RUG] = rug_tile(GEN / "tea_rug.jpg")
     out[MAT] = mat_tile(GEN / "tea_doormat.jpg")
     return out
 
