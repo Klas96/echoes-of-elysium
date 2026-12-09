@@ -29,6 +29,9 @@ intermediates are **not** written. Playbook:
 - Props: binary alpha only; clear **exterior** void (border flood) — never punch
   dark interior pixels; fill interior alpha holes; snap silhouette to a 1px ink
   outline (no soft anti-aliased fringe). Same habit for future interiors.
+- Crates/boxes: keep the **full** silhouette inset (≥2px) inside the 32×32 cell
+  (extra pad + `ensure_inset`); lift fill toward honey oak so boxes contrast with
+  dark floor planks.
 
 ## Exterior boundary
 

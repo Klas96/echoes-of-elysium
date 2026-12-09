@@ -404,32 +404,88 @@ def harden_outline(im: Image.Image) -> Image.Image:
     return im
 
 
-def prop_tile(src: Path, tid: int) -> Image.Image:
+def ensure_inset(im: Image.Image, margin: int = 1) -> Image.Image:
+    """Keep the full silhouette inside the cell — no edge clipping."""
+    im = binary_alpha(im.convert("RGBA"))
+    px = im.load()
+    w, h = im.size
+    xs = [x for y in range(h) for x in range(w) if px[x, y][3] == 255]
+    ys = [y for y in range(h) for x in range(w) if px[x, y][3] == 255]
+    if not xs:
+        return im
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    # Already clear of the rim → nothing to do.
+    if x0 >= margin and y0 >= margin and x1 < w - margin and y1 < h - margin:
+        return im
+    body = im.crop((x0, y0, x1 + 1, y1 + 1))
+    max_w = max(1, w - 2 * margin)
+    max_h = max(1, h - 2 * margin)
+    bw, bh = body.size
+    scale = min(max_w / bw, max_h / bh)
+    nw = max(1, int(round(bw * scale)))
+    nh = max(1, int(round(bh * scale)))
+    body = body.resize((nw, nh), Image.Resampling.NEAREST)
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ox = (w - nw) // 2
+    oy = (h - nh) // 2
+    out.paste(body, (ox, oy), body)
+    return binary_alpha(out)
+
+
+def lift_crate_contrast(im: Image.Image) -> Image.Image:
+    """Push crate fills toward honey oak so they separate from dark floor planks."""
+    im = binary_alpha(im.convert("RGBA"))
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = px[x, y]
+            if a != 255:
+                continue
+            # Keep ink outline / deep gaps.
+            if r <= 48 and g <= 40 and b <= 36:
+                continue
+            # Lift mid browns toward warmer honey; leave already-light highlights.
+            nr = min(255, int(r * 1.35 + 28))
+            ng = min(255, int(g * 1.25 + 18))
+            nb = min(255, int(b * 1.05 + 6))
+            px[x, y] = (nr, ng, nb, 255)
+    return im
+
+
+def prop_tile(src: Path, tid: int, *, pad: float = 0.08) -> Image.Image:
     """Hard NN prop: binary alpha, no interior holes, crisp dark outline."""
     with tempfile.TemporaryDirectory(prefix=f"noodle_prop_{tid}_") as tmpdir:
         tmp = Path(tmpdir) / f"{tid}.png"
-        pixelize(src, tmp, T, T, pad=0.08, soft_fit=False)
+        pixelize(src, tmp, T, T, pad=pad, soft_fit=False)
         raw = Image.open(tmp).convert("RGBA")
     out = clear_exterior_void(raw)
     out = fill_interior_holes(out)
     out = hard_pixel(out, size=T, colours=10)
     out = fill_interior_holes(out)
+    if tid == CRATE:
+        out = lift_crate_contrast(out)
+        out = ensure_inset(out, margin=2)
+    else:
+        out = ensure_inset(out, margin=1)
     out = harden_outline(out)
     return binary_alpha(out)
 
 
 def assemble_props() -> dict[int, Image.Image]:
     # Do not emit COUNTER(40) — tea owns that shared id after load order.
+    # Crates use extra pad so the full box silhouette stays inside the cell.
     mapping = {
-        POTS: "noodle_pots.jpg",
-        TIN: "noodle_tin.jpg",
-        CRATE: "noodle_crate.jpg",
-        FRIDGE: "noodle_fridge.jpg",
-        BOWL: "noodle_bowl.jpg",
-        STOOL: "noodle_stool.jpg",
-        BARREL: "noodle_barrel.jpg",
+        POTS: ("noodle_pots.jpg", 0.08),
+        TIN: ("noodle_tin.jpg", 0.08),
+        CRATE: ("noodle_crate.jpg", 0.14),
+        FRIDGE: ("noodle_fridge.jpg", 0.08),
+        BOWL: ("noodle_bowl.jpg", 0.08),
+        STOOL: ("noodle_stool.jpg", 0.08),
+        BARREL: ("noodle_barrel.jpg", 0.10),
     }
-    return {tid: prop_tile(GEN / name, tid) for tid, name in mapping.items()}
+    return {
+        tid: prop_tile(GEN / name, tid, pad=pad) for tid, (name, pad) in mapping.items()
+    }
 
 
 def patch_sheet(tiles: dict[int, Image.Image]) -> None:
