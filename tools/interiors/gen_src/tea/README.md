@@ -25,10 +25,11 @@ intermediates are **not** written. Playbook:
 
 - `tea_floor_sheet.jpg` — warm honey oak planks (full-bleed; assemble fills
   gutters so tiles have no black seams)
-- Props (hard NN): counter, urn, table, cushion, screen, nightstand, rug, mat
-- **Keep** continuous bed (`tea_bed_full.jpg`) and cabin plant (48) — tea does
-  not emit plant tiles
-- Rug (63): tea loads after cabin in `build_rooms` so the hub rug wins
+- Props (EOE-105 hard post-pass): counter, urn, table, cushion, screen,
+  nightstand, rug, mat, continuous bed — binary alpha, ≥2px inset, 1px ink,
+  dark walnut contrast vs honey oak floor
+- Cabin plant (48) — tea does not emit plant tiles
+- Rug (63): opaque; tea loads after cabin in `build_rooms` so the hub rug wins
 
 ## Exterior boundary
 
