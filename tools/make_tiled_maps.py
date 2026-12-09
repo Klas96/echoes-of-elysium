@@ -1392,8 +1392,18 @@ def map1():
     wall[50:52, 43] = True
     wall[50:52, 39] = True
     lv.floor = ~wall
-    water = np.zeros_like(wall); rect_carve(water, 41, 7, 46, 10); water &= lv.floor
-    lv.mist = [(42.5, 8.0), (44.5, 8.6)]
+    # Pond water (EOE-109): break the old 5×3 square. Keep the south shore near
+    # y≈9 so bank props (pebble, turtle, darkzone, grotto approach) and the
+    # glowmoth's land approach stay on grass; grow irregular lobes north into
+    # the clearing (off the story spine).
+    water = np.zeros_like(wall)
+    disk_carve(water, 43.5, 7.85, 2.15)  # main body, nudged north of old square
+    disk_carve(water, 41.9, 5.7, 1.85)   # NW bay
+    disk_carve(water, 45.0, 5.2, 1.6)    # NE finger / inlet
+    disk_carve(water, 40.9, 7.3, 1.35)   # west cove
+    disk_carve(water, 45.5, 7.1, 1.25)   # east bite (notch toward willow bank)
+    water &= lv.floor
+    lv.mist = [(42.1, 5.9), (44.8, 5.5), (43.5, 7.8)]
     path = np.zeros_like(wall)
     for r in trails:
         carve_route(lv, route_pts(r), 1.1, path)
@@ -1601,7 +1611,8 @@ def woods_main_gates(lv):
 def woods_creatures_and_secrets(lv, nooks):
     """M2: creatures (journal + companions) and ability-gated optional secrets
     (the main-route gates are in woods_main_gates)."""
-    # Centre of the NE pond (water tiles ~41–45, 7–9). Flying — no floor needed.
+    # Over the pond's main body (organic lobes ~41–46, 5–9). Flying — no floor
+    # needed, but stay within ~2.5 tiles of the south bank for gate reachability.
     creature(lv, "glowmoth", 43.5, 8.5, 1.0, was=(28.5, 21.5))
     creature(lv, "stoneturtle", 44, 12.5, 0.6, netted=True, was=(24.5, 24.5))   # netted on the pond bank
     creature(lv, "vinefox", 47.5, 20.5, 1.2, was=(18.5, 40.5))     # east grove
@@ -2453,7 +2464,8 @@ def map6():
     lv = Level(ts, 44, 34, seed=66)
     lv.rings_min = 2
     P = dict(spawn=(40.5, 16), basin=(22, 16), crane=(8, 22), salvage=(24, 26),
-             north=(22, 6), westpad=(6, 10), h1=(30.5, 12.5), stash=(26.5, 29.5))
+             elias=(22.5, 25.5), north=(22, 6), westpad=(6, 10), h1=(30.5, 12.5),
+             stash=(26.5, 29.5))
     path = np.zeros((lv.H, lv.W), bool)
     rect_carve(path, 36, 14, 44, 18)           # east road → City
     rect_carve(path, 14, 8, 34, 10)
@@ -2540,10 +2552,19 @@ def map6():
     lv.vignette(*P["salvage"], [
         ("scrap_crate", 1, 0), ("cable_tangle", -1, 1), ("concrete_stub", 0, -1),
     ])
+    lv.vignette(*P["elias"], [
+        ("scrap_crate", 1, 0), ("drum_sealed", -1, 1), ("cable_tangle", 0, 1),
+    ])
     interior = np.zeros_like(wall)
     interior[1:-1, 1:-1] = (wall[1:-1, 1:-1] & wall[:-2, 1:-1] & wall[2:, 1:-1] & wall[1:-1, :-2] & wall[1:-1, 2:])
     lv.scatter_on(["scrap_heap", "radar_dish"], 4, interior, need_floor=False, min_dist=4.0)
     place(lv, "spawn", *P["spawn"])
+    place(lv, "npc", *P["elias"], name="elias", sprite="elias")
+    # Stall past talk radius (72px), still walkable — same pattern as Mira.
+    place(lv, "examine", P["elias"][0], P["elias"][1] - 3.3,
+          id="works_junk_stall", title="ELIAS' JUNK STALL",
+          text="Trashed scrap and buybacks. Sell or dump drone junk.",
+          junkShop=True)
     place(lv, "health", *P["h1"])
     place(lv, "stash", *P["stash"], glimmer=16)
     place(lv, "drone", 16.0, 25.0, startAngle=0.8, kind="scout")

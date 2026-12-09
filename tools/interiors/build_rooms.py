@@ -777,8 +777,36 @@ W_LOG_S_MID, W_LOG_S_BASE = 116, 117
 W_LOG_S_E, W_LOG_S_MID_E, W_LOG_S_BASE_E, W_LOG_C_E = 118, 119, 120, 121
 STRIP_TOP0, STRIP_MID0, STRIP_BASE0 = 80, 92, 104
 STRIP_COLS = 12
+# Tea house continuous strip + tall cutaway (assemble_tea_gen) — 16 cols.
+W_TEA_S_MID, W_TEA_S_BASE = 176, 177
+W_TEA_S_E, W_TEA_S_MID_E, W_TEA_S_BASE_E, W_TEA_C_E = 178, 179, 180, 181
+TEA_STRIP_TOP0, TEA_STRIP_MID0, TEA_STRIP_BASE0 = 128, 144, 160
+TEA_STRIP_COLS = 16
+# Noodle shop continuous strip + tall cutaway (assemble_noodle_gen) — 12 cols.
+W_NOODLE_S_MID, W_NOODLE_S_BASE = 218, 219
+W_NOODLE_S_E, W_NOODLE_S_MID_E, W_NOODLE_S_BASE_E, W_NOODLE_C_E = 220, 221, 222, 223
+NOODLE_STRIP_TOP0, NOODLE_STRIP_MID0, NOODLE_STRIP_BASE0 = 182, 194, 206
+NOODLE_STRIP_COLS = 12
+# Pond grotto continuous strip + tall cutaway (assemble_grotto_gen) — 12 cols.
+W_CAVE_S_MID, W_CAVE_S_BASE = 260, 261
+W_CAVE_S_E, W_CAVE_S_MID_E, W_CAVE_S_BASE_E, W_CAVE_C_E = 262, 263, 264, 265
+GROTTO_STRIP_TOP0, GROTTO_STRIP_MID0, GROTTO_STRIP_BASE0 = 224, 236, 248
+GROTTO_STRIP_COLS = 12
+# Archive library continuous strip + tall cutaway (assemble_archive_gen) — 12 cols.
+W_BOOKS_S_MID, W_BOOKS_S_BASE = 302, 303
+W_BOOKS_S_E, W_BOOKS_S_MID_E, W_BOOKS_S_BASE_E, W_BOOKS_C_E = 304, 305, 306, 307
+ARCHIVE_STRIP_TOP0, ARCHIVE_STRIP_MID0, ARCHIVE_STRIP_BASE0 = 266, 278, 290
+ARCHIVE_STRIP_COLS = 12
 
-WALLS = set(range(16, 40)) | set(range(70, 80)) | set(range(80, 118))
+WALLS = (
+    set(range(16, 40))
+    | set(range(70, 80))
+    | set(range(80, 122))
+    | set(range(128, 182))
+    | set(range(182, 224))
+    | set(range(224, 266))
+    | set(range(266, 308))
+)
 SOLID_FLOOR = WALLS | {POOL}
 SOLID_PROPS = {
     COUNTER, URN, POTS, TIN, TABLE, CUSHION, BED_H, BED_F, PLANT, SCREEN,
@@ -790,13 +818,14 @@ SOLID_PROPS = {
 def load_gen_overrides() -> dict[int, Image.Image]:
     """Cursor-gen tiles from assemble_*_gen.py under gen_src/<room>/tiles/.
 
-    Room folders load in a fixed order; later rooms win on shared tile ids so
-    cabin hard-pixel plant/rug (48/63) override older soft tea stamps.
+    Room folders load in a fixed order; later rooms win on shared tile ids.
+    Cabin wins plant (48). Tea loads after cabin and emits rug (63) so the hub
+    gets the tea rug without tea rewriting plants or beds.
     """
     out: dict[int, Image.Image] = {}
     if not GEN_SRC.is_dir():
         return out
-    room_order = {"archive": 0, "grotto": 1, "noodle": 2, "tea": 3, "cabin": 4}
+    room_order = {"archive": 0, "grotto": 1, "noodle": 2, "cabin": 3, "tea": 4}
 
     def _key(path: Path) -> tuple[int, str]:
         room = path.parent.parent.name
@@ -1149,115 +1178,226 @@ def room(rid: str, title: str, F, P, spots, npcs, lights) -> dict:
 
 
 def tea() -> dict:
-    """First hub pilot: wider inn with lounge / tea shop / rest alcove.
+    """Lantern Gate hub: tall wood/paper room-box N face + void cutaway sides.
 
-    Still one enterable building (Lantern Gate), not a district remake. 16×10
-    keeps the 32px tile language; three zones so talk / shop / rest read as
-    separate places inside one room.
+    16×10 keeps the hub zones (shop / lounge / rest). Face tiles come from a
+    sliced AI strip (aligned wood + cream panels); sides are thin-rim void.
     """
     with room_size(16, 10):
         F, P = shell(W_TEA, W_TEA_S, W_TEA_C, WOOD, MAT, J_TEA_L, J_TEA_R)
-        # North windows over the lounge (centred on the door).
-        for x in (6, 7, 8, 9):
-            F[0][x] = W_TEA_WIN
+        # Continuous strip across the north face (rows 0–2).
+        for x in range(TEA_STRIP_COLS):
+            F[0][x] = TEA_STRIP_TOP0 + x
+            F[1][x] = TEA_STRIP_MID0 + x
+            F[2][x] = TEA_STRIP_BASE0 + x
+        # Cutaway sides / corners meet the tall face (west rim; east = flipped).
+        for y, west, east in (
+            (0, W_TEA_C, W_TEA_C_E),
+            (1, W_TEA_S_MID, W_TEA_S_MID_E),
+            (2, W_TEA_S_BASE, W_TEA_S_BASE_E),
+        ):
+            F[y][0] = west
+            F[y][W - 1] = east
+        for y in range(3, H):
+            if F[y][0] == W_TEA_S:
+                F[y][0] = W_TEA_S_MID
+            if F[y][W - 1] == W_TEA_S:
+                F[y][W - 1] = W_TEA_S_MID_E
+        for y, x, tid in (
+            (H - 2, 0, W_TEA_C),
+            (H - 1, 0, W_TEA_C),
+            (H - 2, W - 1, W_TEA_C_E),
+            (H - 1, W - 1, W_TEA_C_E),
+        ):
+            F[y][x] = tid
+        # South short face uses plain AI face (not the cyber atlas).
+        for x in range(1, W - 1):
+            if F[H - 2][x] not in (WOOD, WOOD2):
+                F[H - 2][x] = W_TEA
+            if F[H - 1][x] not in (MAT, J_TEA_L, J_TEA_R):
+                F[H - 1][x] = W_TEA
+        meta_path = GEN_SRC / "tea" / "wall_strip_meta.json"
+        win_cols = [4, 11, 12]
+        meta: dict = {}
+        if meta_path.is_file():
+            meta = json.loads(meta_path.read_text())
+            win_cols = [int(c) for c in meta.get("window_cols", win_cols)]
+        # Strip mid cells already carry the glowing windows — do not stamp a
+        # separate W_TEA_WIN over them (that reintroduced half-cut panes).
         vary(F, WOOD, WOOD2)
+        # Props sit south of the tall wall (row 3+).
         # West: tea counter + host (talk + shop).
-        P[1][1], P[1][2], P[1][3] = URN, COUNTER, COUNTER
-        P[3][1] = PLANT
+        P[3][1], P[3][2], P[3][3] = URN, COUNTER, COUNTER
+        P[5][1] = PLANT
         # Lounge: seating, rug, Ferro by the window.
-        P[1][10] = TABLE
-        P[2][6] = CUSHION
-        P[4][3] = TABLE
-        P[5][3] = STOOL
-        P[4][6], P[4][7] = RUG, RUG
+        P[3][10] = TABLE
+        P[4][6] = CUSHION
+        P[5][3] = TABLE
+        P[6][3] = STOOL
+        P[5][6], P[5][7] = RUG, RUG
         P[6][10] = PLANT
         # East alcove: screen + bed (rest).
-        P[1][12] = SCREEN
-        P[1][14] = BED_H
-        P[2][14] = BED_F
-        P[3][12] = PLANT
-        P[3][14] = NIGHT
-        P[5][14] = PLANT
+        P[3][12] = SCREEN
+        P[3][14] = BED_H
+        P[4][14] = BED_F
+        P[5][12] = PLANT
+        P[5][14] = NIGHT
+        P[6][14] = PLANT
+        primary = int(meta.get("primary_window", win_cols[0] if win_cols else 6))
+        # Stand beside the window, not on the only floor tile that approaches
+        # window_seat on the baseboard row (cabin recipe: keep (inset,3) clear).
+        ferro_x = primary + 1 if primary + 1 < W - 1 else primary - 1
+        # Domestic #62: seat ≤4 wide. Cover the contiguous window run at
+        # primary — do not span sparse panes across the whole N wall.
+        seat_run = [primary]
+        for c in range(primary + 1, primary + 4):
+            if c in win_cols:
+                seat_run.append(c)
+            else:
+                break
+        for c in range(primary - 1, primary - 4, -1):
+            if c in win_cols:
+                seat_run.insert(0, c)
+            else:
+                break
+        seat_x, seat_w = seat_run[0], min(4, len(seat_run))
         return room(
             "tea_house",
             "Tea house: Lantern Gate inn (hub)",
             F, P,
             [
-                {"id": "rest_bed", "rect": [14, 1, 1, 2], "kind": "rest",
+                {"id": "rest_bed", "rect": [14, 3, 1, 2], "kind": "rest",
                  "note": "Wen: sleep here -> save + well_rested"},
-                {"id": "ferro", "rect": [8, 1, 1, 1], "kind": "npc",
+                {"id": "ferro", "rect": [ferro_x, 3, 1, 1], "kind": "npc",
                  "note": "Old Ferro: riddle / rumour"},
-                {"id": "wen", "rect": [2, 2, 1, 1], "kind": "npc", "note": "Wen, host"},
-                {"id": "tea_menu", "rect": [1, 1, 3, 1], "kind": "shop",
+                {"id": "wen", "rect": [2, 4, 1, 1], "kind": "npc", "note": "Wen, host"},
+                {"id": "tea_menu", "rect": [1, 3, 3, 1], "kind": "shop",
                  "note": "Wen's tea counter: lantern tea / quiet cup for glimmer"},
-                {"id": "window_seat", "rect": [6, 0, 4, 1], "kind": "flavour",
+                {"id": "window_seat", "rect": [seat_x, 2, seat_w, 1],
+                 "kind": "flavour",
                  "note": "'Lantern Road runs east from here. The lamps were lit by hand, every one.'"},
-                {"id": "lounge_table", "rect": [3, 4, 1, 1], "kind": "flavour",
+                {"id": "lounge_table", "rect": [3, 5, 1, 1], "kind": "flavour",
                  "note": "'A low table between travellers. Cups cool; stories linger.'"},
-                {"id": "rest_screen", "rect": [12, 1, 1, 1], "kind": "flavour",
+                {"id": "rest_screen", "rect": [12, 3, 1, 1], "kind": "flavour",
                  "note": "'A paper screen softens the alcove. Beyond it, a bed waits.'"},
             ],
             [
-                {"name": "wen", "sprite": "wen", "tile": [2, 2], "role": "host",
+                {"name": "wen", "sprite": "wen", "tile": [2, 4], "role": "host",
                  "note": "Serves tea from the brass urn; talk + ORDER at the counter"},
-                {"name": "ferro", "sprite": "ferro", "tile": [8, 1], "role": "regular",
+                {"name": "ferro", "sprite": "ferro", "tile": [ferro_x, 3], "role": "regular",
                  "note": "By the round window: one riddle or rumour per in-game day"},
             ],
             [
-                {"tile": [7, 0], "kind": "warm"},
-                {"tile": [2, 1], "kind": "warm"},
-                {"tile": [10, 1], "kind": "warm"},
-                {"tile": [14, 1], "kind": "warm"},
-                {"tile": [6, 4], "kind": "warm"},
+                {"tile": [primary, 1], "kind": "warm"},
+                {"tile": [2, 3], "kind": "warm"},
+                {"tile": [10, 3], "kind": "warm"},
+                {"tile": [14, 3], "kind": "warm"},
+                {"tile": [6, 5], "kind": "warm"},
             ],
         )
 
 
 def noodle() -> dict:
-    F, P = shell(W_NOODLE, W_NOODLE_S, W_NOODLE_C, NOODLE, MAT, J_NOODLE_L, J_NOODLE_R)
-    F[0][1] = W_NEON
-    F[0][10] = W_NEON
-    vary(F, NOODLE, NOODLE2)
-    P[1][1], P[1][2], P[1][3] = COUNTER, COUNTER, COUNTER
-    P[1][4], P[1][5], P[1][7] = POTS, POTS, POTS
-    P[1][8] = TIN
-    P[1][9] = FRIDGE
-    P[1][10] = CRATE
-    P[2][1] = CRATE
-    P[3][1] = CRATE
-    P[3][3] = BOWL
-    P[3][8] = BOWL
-    P[3][10] = CRATE
-    P[4][2] = STOOL
-    P[4][9] = STOOL
-    P[4][10] = BARREL
-    return room(
-        "noodle_shop",
-        "Noodle shop on Market Row",
-        F, P,
-        [
-            {"id": "dao", "rect": [4, 1, 4, 1], "kind": "shop",
-             "note": "Dao's menu for glimmer: ember_broth (faster regen), moss_noodles (faster run), night_bowl (see creatures further at night)"},
-            {"id": "dao_errand", "rect": [4, 1, 4, 1], "kind": "errand",
-             "note": "Daily: bring one moonflower_bloom from the Woods -> tomorrow's bowl free"},
-            {"id": "counter_tin", "rect": [8, 1, 1, 1], "kind": "flavour",
-             "note": "'A tin of chopsticks. One pair is carved with a vine fox.'"},
-            {"id": "tables", "rect": [3, 3, 1, 1], "kind": "flavour",
-             "note": "Steaming bowls (also the right table)"},
-            {"id": "tables_right", "rect": [8, 3, 1, 1], "kind": "flavour",
-             "note": "Steaming bowls"},
-        ],
-        [
-            {"name": "dao", "sprite": "dao", "tile": [6, 1], "role": "cook",
-             "note": "At the pass between the pots"},
-        ],
-        [
-            {"tile": [4, 1], "kind": "fire"},
-            {"tile": [1, 0], "kind": "neon"},
-            {"tile": [10, 0], "kind": "neon"},
-            {"tile": [6, 2], "kind": "warm"},
-        ],
-    )
+    """Market Row noodle shop: tall dark-wood room-box N face + void cutaway.
+
+    Face tiles come from a sliced AI strip (aligned wood rows); warm windows and
+    a quiet cyan accent sit in the mid strip. Props sit south of the tall face.
+    """
+    with room_size(12, 10):
+        F, P = shell(W_NOODLE, W_NOODLE_S, W_NOODLE_C, NOODLE, MAT, J_NOODLE_L, J_NOODLE_R)
+        for x in range(NOODLE_STRIP_COLS):
+            F[0][x] = NOODLE_STRIP_TOP0 + x
+            F[1][x] = NOODLE_STRIP_MID0 + x
+            F[2][x] = NOODLE_STRIP_BASE0 + x
+        for y, west, east in (
+            (0, W_NOODLE_C, W_NOODLE_C_E),
+            (1, W_NOODLE_S_MID, W_NOODLE_S_MID_E),
+            (2, W_NOODLE_S_BASE, W_NOODLE_S_BASE_E),
+        ):
+            F[y][0] = west
+            F[y][W - 1] = east
+        for y in range(3, H):
+            if F[y][0] == W_NOODLE_S:
+                F[y][0] = W_NOODLE_S_MID
+            if F[y][W - 1] == W_NOODLE_S:
+                F[y][W - 1] = W_NOODLE_S_MID_E
+        for y, x, tid in (
+            (H - 2, 0, W_NOODLE_C),
+            (H - 1, 0, W_NOODLE_C),
+            (H - 2, W - 1, W_NOODLE_C_E),
+            (H - 1, W - 1, W_NOODLE_C_E),
+        ):
+            F[y][x] = tid
+        for x in range(1, W - 1):
+            if F[H - 2][x] not in (NOODLE, NOODLE2):
+                F[H - 2][x] = W_NOODLE
+            if F[H - 1][x] not in (MAT, J_NOODLE_L, J_NOODLE_R):
+                F[H - 1][x] = W_NOODLE
+        meta_path = GEN_SRC / "noodle" / "wall_strip_meta.json"
+        win_cols = [3, 7, 8]
+        neon_col = 9
+        meta: dict = {}
+        if meta_path.is_file():
+            meta = json.loads(meta_path.read_text())
+            win_cols = [int(c) for c in meta.get("window_cols", win_cols)]
+            if meta.get("neon_col") is not None:
+                neon_col = int(meta["neon_col"])
+        # Strip mid cells already carry windows / cyan — do not stamp W_NEON over them.
+        vary(F, NOODLE, NOODLE2)
+        # Props south of the tall wall (row 3+). Keep (primary,3) clear so the
+        # baseboard window flavour stays approachable (tea/cabin recipe).
+        primary = int(meta.get("primary_window", win_cols[0] if win_cols else 4))
+        P[3][1], P[3][2], P[3][3] = COUNTER, COUNTER, COUNTER
+        P[3][4], P[3][5] = POTS, POTS
+        if 7 != primary:
+            P[3][7] = POTS
+        tin_x = 7 if primary == 8 else 8
+        if tin_x == primary:
+            tin_x = 6
+        P[3][tin_x] = TIN
+        if 9 != primary:
+            P[3][9] = FRIDGE
+        else:
+            P[3][10] = FRIDGE
+        if 10 != primary and P[3][10] == 0:
+            P[3][10] = CRATE
+        P[4][1] = CRATE
+        P[5][1] = CRATE
+        P[5][3] = BOWL
+        P[5][8] = BOWL
+        P[5][10] = CRATE
+        P[6][2] = STOOL
+        P[6][9] = STOOL
+        P[6][10] = BARREL
+        return room(
+            "noodle_shop",
+            "Noodle shop on Market Row",
+            F, P,
+            [
+                {"id": "dao", "rect": [4, 3, 4, 1], "kind": "shop",
+                 "note": "Dao's menu for glimmer: ember_broth (faster regen), moss_noodles (faster run), night_bowl (see creatures further at night)"},
+                {"id": "dao_errand", "rect": [4, 3, 4, 1], "kind": "errand",
+                 "note": "Daily: bring one moonflower_bloom from the Woods -> tomorrow's bowl free"},
+                {"id": "counter_tin", "rect": [tin_x, 3, 1, 1], "kind": "flavour",
+                 "note": "'A tin of chopsticks. One pair is carved with a vine fox.'"},
+                {"id": "tables", "rect": [3, 5, 1, 1], "kind": "flavour",
+                 "note": "Steaming bowls (also the right table)"},
+                {"id": "tables_right", "rect": [8, 5, 1, 1], "kind": "flavour",
+                 "note": "Steaming bowls"},
+                {"id": "window_glow", "rect": [primary, 2, 1, 1], "kind": "flavour",
+                 "note": "'Warm broth-light pools on the baseboard. Outside, Market Row neon flickers cyan.'"},
+            ],
+            [
+                {"name": "dao", "sprite": "dao", "tile": [6, 3], "role": "cook",
+                 "note": "At the pass between the pots"},
+            ],
+            [
+                {"tile": [4, 3], "kind": "fire"},
+                {"tile": [primary, 1], "kind": "warm"},
+                {"tile": [neon_col, 1], "kind": "neon"},
+                {"tile": [6, 4], "kind": "warm"},
+            ],
+        )
 
 
 def ranger() -> dict:
@@ -1307,7 +1447,7 @@ def ranger() -> dict:
             fire_x = int(meta.get("fire_col", fire_x))
             map_x = int(meta.get("map_col", map_x))
         F[2][fire_x] = W_FIRE
-        F[1][map_x] = W_MAP
+        F[2][map_x] = W_MAP
         vary(F, CABIN, CABIN2)
         # Props on floor south of the tall wall. Keep (fire_x,3) and (map_x,3)
         # clear so wall interacts stay approachable.
@@ -1347,76 +1487,194 @@ def ranger() -> dict:
 
 
 def archive() -> dict:
-    F, P = shell(W_BOOKS, W_BOOKS_S, W_BOOKS_C, STONE, MAT_ARCHIVE, J_BOOK_L, J_BOOK_R)
-    vary(F, STONE, STONE2)
-    P[1][9] = LECTERN
-    P[2][2] = GLYPH
-    P[2][5] = DESK
-    P[2][6] = LAMP
-    return room(
-        "archive_library",
-        "Archive library (Archive Square, opened by the Archivist's seal)",
-        F, P,
-        [
-            {"id": "book_choosing", "rect": [1, 0, 10, 1], "kind": "lore",
-             "note": "Shelves: The Choosing. 'The Aetherians did not lose a war. They declined one.'"},
-            {"id": "book_lattice_keys", "rect": [9, 1, 1, 1], "kind": "lore",
-             "note": "Lectern tome: Lattice Keys. 'A keystone fits only a gate that remembers it.' (Ruins gate hint)"},
-            {"id": "book_field_notes", "rect": [2, 2, 1, 1], "kind": "clue",
-             "note": "Glyph pedestal: Field Notes, author unknown -> clue for the optional City fragment in the West Yard"},
-            {"id": "merge_draft", "rect": [5, 2, 1, 1], "kind": "clue",
-             "note": "First Memory Draft on the reading desk — voluntary merge choosings. TAKE triggers archive_ash."},
-            {"id": "reading_lamp", "rect": [6, 2, 1, 1], "kind": "flavour",
-             "note": "'A lamp still lit. Someone was here not long ago.'"},
-            {"id": "archivist", "rect": [10, 3, 1, 1], "kind": "npc",
-             "note": "The Archivist"},
-        ],
-        [
-            {"name": "archivist", "sprite": "archivist", "tile": [10, 3], "role": "keeper",
-             "note": "'Few walk in here who aren't already dust. Read gently.'"},
-        ],
-        [
-            {"tile": [6, 2], "kind": "warm"},
-            {"tile": [2, 2], "kind": "cyan"},
-        ],
-    )
+    """Archive library: tall sandstone room-box N face + void cutaway sides.
+
+    Face tiles come from a sliced AI strip matching the exterior tan masonry;
+    purple lattice windows and bookshelf alcoves sit low in the strip. Props
+    sit south of the tall face. Exterior archive_library building untouched.
+    """
+    with room_size(12, 10):
+        F, P = shell(W_BOOKS, W_BOOKS_S, W_BOOKS_C, STONE, MAT_ARCHIVE, J_BOOK_L, J_BOOK_R)
+        for x in range(ARCHIVE_STRIP_COLS):
+            F[0][x] = ARCHIVE_STRIP_TOP0 + x
+            F[1][x] = ARCHIVE_STRIP_MID0 + x
+            F[2][x] = ARCHIVE_STRIP_BASE0 + x
+        for y, west, east in (
+            (0, W_BOOKS_C, W_BOOKS_C_E),
+            (1, W_BOOKS_S_MID, W_BOOKS_S_MID_E),
+            (2, W_BOOKS_S_BASE, W_BOOKS_S_BASE_E),
+        ):
+            F[y][0] = west
+            F[y][W - 1] = east
+        for y in range(3, H):
+            if F[y][0] == W_BOOKS_S:
+                F[y][0] = W_BOOKS_S_MID
+            if F[y][W - 1] == W_BOOKS_S:
+                F[y][W - 1] = W_BOOKS_S_MID_E
+        for y, x, tid in (
+            (H - 2, 0, W_BOOKS_C),
+            (H - 1, 0, W_BOOKS_C),
+            (H - 2, W - 1, W_BOOKS_C_E),
+            (H - 1, W - 1, W_BOOKS_C_E),
+        ):
+            F[y][x] = tid
+        for x in range(1, W - 1):
+            if F[H - 2][x] not in (STONE, STONE2):
+                F[H - 2][x] = W_BOOKS
+            if F[H - 1][x] not in (MAT_ARCHIVE, J_BOOK_L, J_BOOK_R):
+                F[H - 1][x] = W_BOOKS
+        meta_path = GEN_SRC / "archive" / "wall_strip_meta.json"
+        win_cols = [3, 8]
+        book_cols = [2, 6]
+        meta: dict = {}
+        if meta_path.is_file():
+            meta = json.loads(meta_path.read_text())
+            win_cols = [int(c) for c in meta.get("window_cols", win_cols)]
+            book_cols = [int(c) for c in meta.get("book_cols", book_cols)]
+        primary = int(meta.get("primary_window", win_cols[0] if win_cols else 4))
+        # Strip mid/base already carry purple windows / shelves — do not stamp.
+        vary(F, STONE, STONE2)
+        # Quiet purple runner on the floor south of the tall wall.
+        for x in range(4, 8):
+            F[5][x] = ARCHIVE_RUG
+        # Props south of tall face (row 3+). Keep primary window approachable —
+        # never seal the tile under a window between a prop and the E/W wall.
+        reserved = {primary, 0, W - 1}
+
+        def _free(cands: list[int]) -> int:
+            for x in cands:
+                if x not in reserved and 1 <= x <= W - 2:
+                    reserved.add(x)
+                    return x
+            raise SystemExit(f"archive_library: no free prop column among {cands}")
+
+        lectern_x = _free([9, 8, 10, 7])
+        glyph_x = _free([2, 1, 3])
+        desk_x = _free([5, 4, 6])
+        lamp_x = _free([desk_x + 1, desk_x - 1, 7, 6])
+        P[3][lectern_x] = LECTERN
+        P[3][glyph_x] = GLYPH
+        P[3][desk_x] = DESK
+        P[3][lamp_x] = LAMP
+        # Archivist stands south of props, not under a window column.
+        npc_x = _free([10, 9, 8, 7, 3])
+        return room(
+            "archive_library",
+            "Archive library (Archive Square, opened by the Archivist's seal)",
+            F, P,
+            [
+                {"id": "book_choosing", "rect": [1, 0, 10, 3], "kind": "lore",
+                 "note": "Shelves: The Choosing. 'The Aetherians did not lose a war. They declined one.'"},
+                {"id": "book_lattice_keys", "rect": [lectern_x, 3, 1, 1], "kind": "lore",
+                 "note": "Lectern tome: Lattice Keys. 'A keystone fits only a gate that remembers it.' (Ruins gate hint)"},
+                {"id": "book_field_notes", "rect": [glyph_x, 3, 1, 1], "kind": "clue",
+                 "note": "Glyph pedestal: Field Notes, author unknown -> clue for the optional City fragment in the West Yard"},
+                {"id": "merge_draft", "rect": [desk_x, 3, 1, 1], "kind": "clue",
+                 "note": "First Memory Draft on the reading desk — voluntary merge choosings. TAKE triggers archive_ash."},
+                {"id": "reading_lamp", "rect": [lamp_x, 3, 1, 1], "kind": "flavour",
+                 "note": "'A lamp still lit. Someone was here not long ago.'"},
+                {"id": "window_glow", "rect": [primary, 2, 1, 1], "kind": "flavour",
+                 "note": "'Purple lattice-light pools on the baseboard. Outside, Archive Square hums under the dome.'"},
+                {"id": "archivist", "rect": [npc_x, 5, 1, 1], "kind": "npc",
+                 "note": "The Archivist"},
+            ],
+            [
+                {"name": "archivist", "sprite": "archivist", "tile": [npc_x, 5], "role": "keeper",
+                 "note": "'Few walk in here who aren't already dust. Read gently.'"},
+            ],
+            [
+                {"tile": [lamp_x, 3], "kind": "warm"},
+                {"tile": [glyph_x, 3], "kind": "cyan"},
+                {"tile": [primary, 1], "kind": "neon"},
+            ],
+        )
 
 
 def grotto() -> dict:
-    F, P = shell(W_CAVE, W_CAVE_S, W_CAVE_C, CAVE, MAT_CAVE, J_CAVE_L, J_CAVE_R)
-    F[0][2] = W_DRIP
-    F[0][3] = W_DRIP
-    vary(F, CAVE, CAVE2)
-    for x in range(5, 9):
-        F[4][x] = POOL
-    F[3][3] = MOSS_F
-    F[3][4] = MOSS_F
-    P[1][6] = CRYSTAL
-    P[2][2] = ROCK
-    P[2][9] = ROCK
-    P[3][1] = FERN
-    P[3][10] = FERN
-    P[5][1] = ROCK
-    P[5][10] = ROCK
-    return room(
-        "pond_grotto",
-        "Pond grotto: a lit cave by the water",
-        F, P,
-        [
-            {"id": "pond_fragment", "rect": [6, 1, 1, 1], "kind": "clue",
-             "note": "A memory fragment rests in the crystal alcove."},
-            {"id": "drip_wall", "rect": [2, 0, 2, 1], "kind": "flavour",
-             "note": "Water ticks from the stone. The Light still hums in the moss."},
-            {"id": "pool_edge", "rect": [5, 4, 4, 1], "kind": "flavour",
-             "note": "A shallow pool mirrors the mouth you came through."},
-        ],
-        [],
-        [
-            {"tile": [6, 1], "kind": "cyan"},
-            {"tile": [3, 3], "kind": "cyan"},
-            {"tile": [9, 2], "kind": "warm"},
-        ],
-    )
+    """Pond grotto: tall mossy-rock room-box N face + void cutaway sides.
+
+    Face tiles come from a sliced AI strip (aligned stone rows); cyan drip
+    alcoves sit low in the strip. Props sit south of the tall face.
+    """
+    with room_size(12, 10):
+        F, P = shell(W_CAVE, W_CAVE_S, W_CAVE_C, CAVE, MAT_CAVE, J_CAVE_L, J_CAVE_R)
+        for x in range(GROTTO_STRIP_COLS):
+            F[0][x] = GROTTO_STRIP_TOP0 + x
+            F[1][x] = GROTTO_STRIP_MID0 + x
+            F[2][x] = GROTTO_STRIP_BASE0 + x
+        for y, west, east in (
+            (0, W_CAVE_C, W_CAVE_C_E),
+            (1, W_CAVE_S_MID, W_CAVE_S_MID_E),
+            (2, W_CAVE_S_BASE, W_CAVE_S_BASE_E),
+        ):
+            F[y][0] = west
+            F[y][W - 1] = east
+        for y in range(3, H):
+            if F[y][0] == W_CAVE_S:
+                F[y][0] = W_CAVE_S_MID
+            if F[y][W - 1] == W_CAVE_S:
+                F[y][W - 1] = W_CAVE_S_MID_E
+        for y, x, tid in (
+            (H - 2, 0, W_CAVE_C),
+            (H - 1, 0, W_CAVE_C),
+            (H - 2, W - 1, W_CAVE_C_E),
+            (H - 1, W - 1, W_CAVE_C_E),
+        ):
+            F[y][x] = tid
+        for x in range(1, W - 1):
+            if F[H - 2][x] not in (CAVE, CAVE2):
+                F[H - 2][x] = W_CAVE
+            if F[H - 1][x] not in (MAT_CAVE, J_CAVE_L, J_CAVE_R):
+                F[H - 1][x] = W_CAVE
+        meta_path = GEN_SRC / "grotto" / "wall_strip_meta.json"
+        drip_cols = [3, 8]
+        meta: dict = {}
+        if meta_path.is_file():
+            meta = json.loads(meta_path.read_text())
+            drip_cols = [int(c) for c in meta.get("drip_cols", drip_cols)]
+        primary = int(meta.get("primary_drip", drip_cols[0] if drip_cols else 4))
+        # Strip mid/base already carry drip alcoves — do not stamp W_DRIP over them.
+        vary(F, CAVE, CAVE2)
+        # Pool + moss on the floor south of the tall wall.
+        for x in range(5, 9):
+            F[5][x] = POOL
+        F[4][3] = MOSS_F
+        F[4][4] = MOSS_F
+        # Props south of tall face (row 3+). Keep primary drip approachable.
+        crystal_x = 6 if primary != 6 else 5
+        P[3][crystal_x] = CRYSTAL
+        if 2 != primary:
+            P[3][2] = ROCK
+        else:
+            P[3][1] = ROCK
+        if 9 != primary:
+            P[3][9] = ROCK
+        else:
+            P[3][10] = ROCK
+        P[4][1] = FERN
+        P[4][10] = FERN
+        P[6][1] = ROCK
+        P[6][10] = ROCK
+        return room(
+            "pond_grotto",
+            "Pond grotto: a lit cave by the water",
+            F, P,
+            [
+                {"id": "pond_fragment", "rect": [crystal_x, 3, 1, 1], "kind": "clue",
+                 "note": "A memory fragment rests in the crystal alcove."},
+                {"id": "drip_wall", "rect": [primary, 2, 1, 1], "kind": "flavour",
+                 "note": "Water ticks from the stone. The Light still hums in the moss."},
+                {"id": "pool_edge", "rect": [5, 5, 4, 1], "kind": "flavour",
+                 "note": "A shallow pool mirrors the mouth you came through."},
+            ],
+            [],
+            [
+                {"tile": [crystal_x, 3], "kind": "cyan"},
+                {"tile": [primary, 1], "kind": "cyan"},
+                {"tile": [3, 4], "kind": "cyan"},
+                {"tile": [9, 3], "kind": "warm"},
+            ],
+        )
 
 
 def dump(obj, indent: int = 0) -> str:

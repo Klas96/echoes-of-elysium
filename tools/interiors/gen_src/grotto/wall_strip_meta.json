@@ -1,0 +1,11 @@
+{
+  "drip_cols": [
+    2,
+    9
+  ],
+  "primary_drip": 2,
+  "drip_row": 2,
+  "plain_col": 4,
+  "cols": 12,
+  "inset": "drip"
+}

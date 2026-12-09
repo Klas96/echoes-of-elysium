@@ -1,0 +1,12 @@
+{
+  "window_cols": [
+    8,
+    3,
+    5
+  ],
+  "primary_window": 8,
+  "neon_col": null,
+  "plain_col": 1,
+  "cols": 12,
+  "inset": "window"
+}
