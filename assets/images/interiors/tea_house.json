@@ -59,7 +59,7 @@
 {
   "name": "ferro",
   "sprite": "ferro",
-  "tile": [4, 3],
+  "tile": [5, 3],
   "role": "regular",
   "note": "By the round window: one riddle or rumour per in-game day"
   }
@@ -73,7 +73,7 @@
   },
 {
   "id": "ferro",
-  "rect": [4, 3, 1, 1],
+  "rect": [5, 3, 1, 1],
   "kind": "npc",
   "note": "Old Ferro: riddle / rumour"
   },

@@ -1226,7 +1226,9 @@ def tea() -> dict:
         P[5][14] = NIGHT
         P[6][14] = PLANT
         primary = int(meta.get("primary_window", win_cols[0] if win_cols else 6))
-        ferro_x = primary
+        # Stand beside the window, not on the only floor tile that approaches
+        # window_seat on the baseboard row (cabin recipe: keep (inset,3) clear).
+        ferro_x = primary + 1 if primary + 1 < W - 1 else primary - 1
         # Domestic #62: seat ≤4 wide. Cover the contiguous window run at
         # primary — do not span sparse panes across the whole N wall.
         seat_run = [primary]
@@ -1371,7 +1373,7 @@ def ranger() -> dict:
             fire_x = int(meta.get("fire_col", fire_x))
             map_x = int(meta.get("map_col", map_x))
         F[2][fire_x] = W_FIRE
-        F[1][map_x] = W_MAP
+        F[2][map_x] = W_MAP
         vary(F, CABIN, CABIN2)
         # Props on floor south of the tall wall. Keep (fire_x,3) and (map_x,3)
         # clear so wall interacts stay approachable.
