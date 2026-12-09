@@ -782,12 +782,18 @@ W_TEA_S_MID, W_TEA_S_BASE = 176, 177
 W_TEA_S_E, W_TEA_S_MID_E, W_TEA_S_BASE_E, W_TEA_C_E = 178, 179, 180, 181
 TEA_STRIP_TOP0, TEA_STRIP_MID0, TEA_STRIP_BASE0 = 128, 144, 160
 TEA_STRIP_COLS = 16
+# Noodle shop continuous strip + tall cutaway (assemble_noodle_gen) — 12 cols.
+W_NOODLE_S_MID, W_NOODLE_S_BASE = 218, 219
+W_NOODLE_S_E, W_NOODLE_S_MID_E, W_NOODLE_S_BASE_E, W_NOODLE_C_E = 220, 221, 222, 223
+NOODLE_STRIP_TOP0, NOODLE_STRIP_MID0, NOODLE_STRIP_BASE0 = 182, 194, 206
+NOODLE_STRIP_COLS = 12
 
 WALLS = (
     set(range(16, 40))
     | set(range(70, 80))
     | set(range(80, 122))
     | set(range(128, 182))
+    | set(range(182, 224))
 )
 SOLID_FLOOR = WALLS | {POOL}
 SOLID_PROPS = {
@@ -1280,50 +1286,106 @@ def tea() -> dict:
 
 
 def noodle() -> dict:
-    F, P = shell(W_NOODLE, W_NOODLE_S, W_NOODLE_C, NOODLE, MAT, J_NOODLE_L, J_NOODLE_R)
-    F[0][1] = W_NEON
-    F[0][10] = W_NEON
-    vary(F, NOODLE, NOODLE2)
-    P[1][1], P[1][2], P[1][3] = COUNTER, COUNTER, COUNTER
-    P[1][4], P[1][5], P[1][7] = POTS, POTS, POTS
-    P[1][8] = TIN
-    P[1][9] = FRIDGE
-    P[1][10] = CRATE
-    P[2][1] = CRATE
-    P[3][1] = CRATE
-    P[3][3] = BOWL
-    P[3][8] = BOWL
-    P[3][10] = CRATE
-    P[4][2] = STOOL
-    P[4][9] = STOOL
-    P[4][10] = BARREL
-    return room(
-        "noodle_shop",
-        "Noodle shop on Market Row",
-        F, P,
-        [
-            {"id": "dao", "rect": [4, 1, 4, 1], "kind": "shop",
-             "note": "Dao's menu for glimmer: ember_broth (faster regen), moss_noodles (faster run), night_bowl (see creatures further at night)"},
-            {"id": "dao_errand", "rect": [4, 1, 4, 1], "kind": "errand",
-             "note": "Daily: bring one moonflower_bloom from the Woods -> tomorrow's bowl free"},
-            {"id": "counter_tin", "rect": [8, 1, 1, 1], "kind": "flavour",
-             "note": "'A tin of chopsticks. One pair is carved with a vine fox.'"},
-            {"id": "tables", "rect": [3, 3, 1, 1], "kind": "flavour",
-             "note": "Steaming bowls (also the right table)"},
-            {"id": "tables_right", "rect": [8, 3, 1, 1], "kind": "flavour",
-             "note": "Steaming bowls"},
-        ],
-        [
-            {"name": "dao", "sprite": "dao", "tile": [6, 1], "role": "cook",
-             "note": "At the pass between the pots"},
-        ],
-        [
-            {"tile": [4, 1], "kind": "fire"},
-            {"tile": [1, 0], "kind": "neon"},
-            {"tile": [10, 0], "kind": "neon"},
-            {"tile": [6, 2], "kind": "warm"},
-        ],
-    )
+    """Market Row noodle shop: tall dark-wood room-box N face + void cutaway.
+
+    Face tiles come from a sliced AI strip (aligned wood rows); warm windows and
+    a quiet cyan accent sit in the mid strip. Props sit south of the tall face.
+    """
+    with room_size(12, 10):
+        F, P = shell(W_NOODLE, W_NOODLE_S, W_NOODLE_C, NOODLE, MAT, J_NOODLE_L, J_NOODLE_R)
+        for x in range(NOODLE_STRIP_COLS):
+            F[0][x] = NOODLE_STRIP_TOP0 + x
+            F[1][x] = NOODLE_STRIP_MID0 + x
+            F[2][x] = NOODLE_STRIP_BASE0 + x
+        for y, west, east in (
+            (0, W_NOODLE_C, W_NOODLE_C_E),
+            (1, W_NOODLE_S_MID, W_NOODLE_S_MID_E),
+            (2, W_NOODLE_S_BASE, W_NOODLE_S_BASE_E),
+        ):
+            F[y][0] = west
+            F[y][W - 1] = east
+        for y in range(3, H):
+            if F[y][0] == W_NOODLE_S:
+                F[y][0] = W_NOODLE_S_MID
+            if F[y][W - 1] == W_NOODLE_S:
+                F[y][W - 1] = W_NOODLE_S_MID_E
+        for y, x, tid in (
+            (H - 2, 0, W_NOODLE_C),
+            (H - 1, 0, W_NOODLE_C),
+            (H - 2, W - 1, W_NOODLE_C_E),
+            (H - 1, W - 1, W_NOODLE_C_E),
+        ):
+            F[y][x] = tid
+        for x in range(1, W - 1):
+            if F[H - 2][x] not in (NOODLE, NOODLE2):
+                F[H - 2][x] = W_NOODLE
+            if F[H - 1][x] not in (MAT, J_NOODLE_L, J_NOODLE_R):
+                F[H - 1][x] = W_NOODLE
+        meta_path = GEN_SRC / "noodle" / "wall_strip_meta.json"
+        win_cols = [3, 7, 8]
+        neon_col = 9
+        meta: dict = {}
+        if meta_path.is_file():
+            meta = json.loads(meta_path.read_text())
+            win_cols = [int(c) for c in meta.get("window_cols", win_cols)]
+            if meta.get("neon_col") is not None:
+                neon_col = int(meta["neon_col"])
+        # Strip mid cells already carry windows / cyan — do not stamp W_NEON over them.
+        vary(F, NOODLE, NOODLE2)
+        # Props south of the tall wall (row 3+). Keep (primary,3) clear so the
+        # baseboard window flavour stays approachable (tea/cabin recipe).
+        primary = int(meta.get("primary_window", win_cols[0] if win_cols else 4))
+        P[3][1], P[3][2], P[3][3] = COUNTER, COUNTER, COUNTER
+        P[3][4], P[3][5] = POTS, POTS
+        if 7 != primary:
+            P[3][7] = POTS
+        tin_x = 7 if primary == 8 else 8
+        if tin_x == primary:
+            tin_x = 6
+        P[3][tin_x] = TIN
+        if 9 != primary:
+            P[3][9] = FRIDGE
+        else:
+            P[3][10] = FRIDGE
+        if 10 != primary and P[3][10] == 0:
+            P[3][10] = CRATE
+        P[4][1] = CRATE
+        P[5][1] = CRATE
+        P[5][3] = BOWL
+        P[5][8] = BOWL
+        P[5][10] = CRATE
+        P[6][2] = STOOL
+        P[6][9] = STOOL
+        P[6][10] = BARREL
+        return room(
+            "noodle_shop",
+            "Noodle shop on Market Row",
+            F, P,
+            [
+                {"id": "dao", "rect": [4, 3, 4, 1], "kind": "shop",
+                 "note": "Dao's menu for glimmer: ember_broth (faster regen), moss_noodles (faster run), night_bowl (see creatures further at night)"},
+                {"id": "dao_errand", "rect": [4, 3, 4, 1], "kind": "errand",
+                 "note": "Daily: bring one moonflower_bloom from the Woods -> tomorrow's bowl free"},
+                {"id": "counter_tin", "rect": [tin_x, 3, 1, 1], "kind": "flavour",
+                 "note": "'A tin of chopsticks. One pair is carved with a vine fox.'"},
+                {"id": "tables", "rect": [3, 5, 1, 1], "kind": "flavour",
+                 "note": "Steaming bowls (also the right table)"},
+                {"id": "tables_right", "rect": [8, 5, 1, 1], "kind": "flavour",
+                 "note": "Steaming bowls"},
+                {"id": "window_glow", "rect": [primary, 2, 1, 1], "kind": "flavour",
+                 "note": "'Warm broth-light pools on the baseboard. Outside, Market Row neon flickers cyan.'"},
+            ],
+            [
+                {"name": "dao", "sprite": "dao", "tile": [6, 3], "role": "cook",
+                 "note": "At the pass between the pots"},
+            ],
+            [
+                {"tile": [4, 3], "kind": "fire"},
+                {"tile": [primary, 1], "kind": "warm"},
+                {"tile": [neon_col, 1], "kind": "neon"},
+                {"tile": [6, 4], "kind": "warm"},
+            ],
+        )
 
 
 def ranger() -> dict:
