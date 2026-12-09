@@ -83,11 +83,15 @@ void main() {
       test('$id parses, art matches, every spot and the door are reachable', () {
         final r = _room(id);
         expect(r.id, id);
-        // #62: 32px so a tile is Kaela's height. Tea house hub pilot is 16×10;
-        // cabin uses 12×10 for a taller masonry N wall; others stay 12×8.
+        // #62: 32px so a tile is Kaela's height. Room-box remakes (cabin,
+        // noodle, archive, grotto) bake 12×10 for a tall masonry N wall;
+        // tea house hub pilot is 16×10.
         final expected = switch (id) {
           'tea_house' => (16, 10, 32),
-          'ranger_cabin' => (12, 10, 32),
+          'ranger_cabin' ||
+          'noodle_shop' ||
+          'archive_library' ||
+          'pond_grotto' => (12, 10, 32),
           _ => (12, 8, 32),
         };
         expect((r.cols, r.rows, r.tile), expected);
@@ -202,9 +206,11 @@ void main() {
       for (final id in Interiors.rooms) {
         final r = _room(id);
         for (final s in r.spots) {
-          // A wall of shelves can run the width of the room. Nothing stacks
-          // into a hall-sized prop: beds are 2 tiles, everything else is 1.
-          expect(s.rect.h, lessThanOrEqualTo(2), reason: '${r.id}/${s.id}');
+          // A wall of shelves can run the width of the room. Tall N-face
+          // lore shelves may span the 3-row masonry strip; beds stay ≤2;
+          // nothing else stacks into a hall-sized prop.
+          final maxH = s.kind == 'lore' ? 3 : 2;
+          expect(s.rect.h, lessThanOrEqualTo(maxH), reason: '${r.id}/${s.id}');
           if (s.kind != 'lore') {
             expect(s.rect.w, lessThanOrEqualTo(4), reason: '${r.id}/${s.id}');
           }
