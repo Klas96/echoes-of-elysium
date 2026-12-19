@@ -14,10 +14,10 @@ Story spine cutscenes: `awakening` (new game), `coalition` (enter City),
 `memory1`–`memory5` (flashbacks), `after_sentinel` (Sentinel down),
 `archive_ash` (Archive opened), `ending_a` / `ending_b` (Core finale).
 `ending_a` inserts a Core battle MP4 after panel 3 (`videoBeat`). `awakening`
-(BEGIN JOURNEY) cold-opens with an opening Nest crash MP4 (silent panel 1),
-then plays the illustrated panels with text+VO. Phones use the compressed
-`file`; the browser uses optional `fileWeb` (higher quality). Replaced panels
-remain as WebP keyframe fallback if video init fails. Optional JSON:
+(BEGIN JOURNEY) plays illustrated panels 1–4 with text+VO, then a Nest crash
+MP4 (silent panel 5), then the wreck finale panel with text+VO. Phones use
+the compressed `file`; the browser uses optional `fileWeb` (higher quality).
+Replaced panels remain as WebP keyframe fallback if video init fails. Optional JSON:
 
     "videoBeat": {
       "file": "core_battle.mp4",

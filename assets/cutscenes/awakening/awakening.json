@@ -5,18 +5,13 @@
     1280,
     720
   ],
-  "note": "EOE-130: silent panel 1 is the videoBeat slot (opening_nest.mp4 phone / opening_nest_web.mp4 browser). Panels 2–6 keep the original illustrated intro with text+VO. Panel 1 WebP is fallback if video fails. Images contain no text.",
+  "note": "EOE-130: Nest opening MP4 sits between Kaela's reply (p4) and the wreck finale (p6). Silent panel 5 is the videoBeat slot (opening_nest.mp4 phone / opening_nest_web.mp4 browser); WebP fallback if video fails. Panels 1–4 and 6 keep text+VO. Images contain no text.",
   "videoBeat": {
     "file": "opening_nest.mp4",
     "fileWeb": "opening_nest_web.mp4",
-    "replacePanels": [1]
+    "replacePanels": [5]
   },
   "panels": [
-    {
-      "image": "awakening_p1.webp",
-      "duration": 0.5,
-      "lines": []
-    },
     {
       "image": "awakening_p1.webp",
       "pan": {
@@ -105,6 +100,11 @@
           "voice": "audio/voices/cut_awakening_p4_l1.mp3"
         }
       ]
+    },
+    {
+      "image": "awakening_p5.webp",
+      "duration": 0.5,
+      "lines": []
     },
     {
       "image": "awakening_p5.webp",
