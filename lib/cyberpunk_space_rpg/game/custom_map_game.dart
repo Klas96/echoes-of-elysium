@@ -31,6 +31,7 @@ import '../creatures/creature_components.dart';
 import '../creatures/creature_species.dart';
 import '../creatures/day_cycle.dart';
 import '../creatures/examine.dart';
+import '../creatures/friendship_stones.dart';
 import '../creatures/gate_components.dart';
 import '../creatures/gates.dart';
 import '../creatures/region_gates.dart';
@@ -920,6 +921,13 @@ Map<String, ObjectBuilder> _mapObjects(String mapId) => {
             // The city's rooftop vents breathe neon-cyan steam.
             cyan: mapId == 'world2',
           ),
+      // Crossroads friendship ring (woods): soft auras over standing stones.
+      'friendshipstone': (p) => FriendshipStone(
+            p.position,
+            p.size,
+            index: _numProp(p, 'index', 0).round(),
+          ),
+      'friendshipmonolith': (p) => FriendshipMonolith(p.position, p.size),
       'sentinel': (p) => SaveService.data.flag('sentinelDefeated')
           ? _Gone()
           : SentinelDrone(p.position, onDefeated: StoryBeats.onSentinelDefeated),

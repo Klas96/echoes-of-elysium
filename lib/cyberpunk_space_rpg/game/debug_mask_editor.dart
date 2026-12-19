@@ -191,7 +191,7 @@ class DebugMaskEditor extends GameComponent {
 
   void _applyTileRects(List<Rect> next) {
     // Same tileset tile / prop design → every instance shares the box
-    // (e.g. all four standing_stone placements).
+    // (e.g. all six standing_stone placements on the friendship ring).
     for (final c in _matchingTileHosts()) {
       _setHostHitboxes(c, next);
     }
