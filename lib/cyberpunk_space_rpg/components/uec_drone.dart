@@ -58,6 +58,13 @@ extension DroneKindParse on DroneKind {
         DroneKind.swarm => 'SWARM',
       };
 
+  /// Compact overworld name/level line — one tight row for phone screens.
+  /// Aggro shows kind + level (`SCOUT LV2`); idle is level only (`LV2`).
+  String tagLine(int level, {required bool showKind}) {
+    final lv = 'LV$level';
+    return showKind ? '$readLabel $lv' : lv;
+  }
+
   /// Visible wind-up before the strike lands — dodge window for the skill loop.
   double get strikeWindup => switch (this) {
         DroneKind.sniper => 0.55,
@@ -312,9 +319,9 @@ class UECDrone extends GameDecoration {
     ..isAntiAlias = false
     ..strokeCap = StrokeCap.square;
   final _spritePaint = Paint()..filterQuality = FilterQuality.none;
-  TextPainter? _levelTp;
-  int? _levelTpFor;
-  TextPainter? _kindTp;
+  /// Cached compact name/level tag (`SCOUT LV2` / `LV2`).
+  TextPainter? _tagTp;
+  String? _tagTpKey;
   final _telePaint = Paint()
     ..style = PaintingStyle.stroke
     ..strokeCap = StrokeCap.square
@@ -690,50 +697,39 @@ class UECDrone extends GameDecoration {
       );
     }
 
-    if (_levelTp == null || _levelTpFor != enemyLevel) {
-      _levelTpFor = enemyLevel;
-      _levelTp = TextPainter(
+    // Single tight name/level row (was stacked SCOUT + LV2 — too tall on phone).
+    final tagText = kind.tagLine(enemyLevel, showKind: aggro);
+    final tagColor = aggro
+        ? _stats.aggroColor
+        : Colors.white.withValues(alpha: 0.9);
+    // Key on text + aggro so color flips without a second TextPainter.
+    final tagKey = aggro ? 'a:$tagText' : 'i:$tagText';
+    if (_tagTp == null || _tagTpKey != tagKey) {
+      _tagTpKey = tagKey;
+      _tagTp = TextPainter(
         text: TextSpan(
-          text: 'LV$enemyLevel',
+          text: tagText,
           style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.9),
-            fontSize: 8,
-            fontWeight: FontWeight.w700,
-            shadows: const [
-              Shadow(color: Colors.black87, blurRadius: 2, offset: Offset(0, 1)),
-            ],
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-    }
-    final lvTp = _levelTp!;
-    final lvTop = _maxShield > 0 ? barY - 4 : barY;
-    lvTp.paint(canvas, Offset(cx - lvTp.width / 2, lvTop - lvTp.height - 1));
-
-    // Aggro kind tag so scout / sniper / shield / swarm read at a glance.
-    if (aggro) {
-      _kindTp ??= TextPainter(
-        text: TextSpan(
-          text: kind.readLabel,
-          style: TextStyle(
-            color: _stats.aggroColor,
+            color: tagColor,
             fontSize: 7,
             fontWeight: FontWeight.w800,
-            letterSpacing: 0.6,
+            height: 1.0,
+            letterSpacing: 0.2,
             shadows: const [
-              Shadow(color: Colors.black87, blurRadius: 2, offset: Offset(0, 1)),
+              // Hard 1px ink — matches pixel combat FX, not soft blur.
+              Shadow(color: Colors.black87, blurRadius: 0, offset: Offset(1, 1)),
             ],
           ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      final kt = _kindTp!;
-      kt.paint(
-        canvas,
-        Offset(cx - kt.width / 2, lvTop - lvTp.height - kt.height - 1),
-      );
     }
+    final tagTp = _tagTp!;
+    final tagTop = _maxShield > 0 ? barY - 4 : barY;
+    tagTp.paint(
+      canvas,
+      Offset(cx - tagTp.width / 2, tagTop - tagTp.height - 1),
+    );
 
     if (GameDebug.isOn) {
       final tileX = (absolutePosition.x / 32).toStringAsFixed(0);
@@ -741,7 +737,7 @@ class UECDrone extends GameDecoration {
       GameDebug.paintLabel(
         canvas,
         '${kind.name} @$tileX,$tileY',
-        Offset(cx, lvTop - lvTp.height - 12),
+        Offset(cx, tagTop - tagTp.height - 12),
       );
     }
   }
