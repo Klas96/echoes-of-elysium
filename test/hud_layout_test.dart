@@ -1,4 +1,5 @@
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/interiors/room_services.dart';
+import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/components/custom_player.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/components/npc_character.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/bonds.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/day_cycle.dart';
@@ -6,6 +7,7 @@ import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/interaction.da
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/journal_ui.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/custom_map_game.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/game_state.dart';
+import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/progression.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/quests.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/save_service.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/well_rested.dart';
@@ -188,5 +190,33 @@ void main() {
       tester.getRect(find.byKey(const ValueKey('hud-tracker'))).height,
       closeTo(expanded.height, 1),
     );
+  });
+
+  testWidgets('HP and XP status fills paint inside the track (not empty)',
+      (tester) async {
+    // Regression for #194: Align + FractionallySizedBox without heightFactor
+    // collapsed ColoredBox fill to 0px so bars looked empty.
+    await pumpHud(tester, const Size(412, 915));
+    // busyState resets save — set HP/XP after pump so fill > 0.
+    CustomPlayer.healthNotifier.value = CustomPlayer.maxHealth;
+    SaveService.data.xp = 25;
+    Progression.revision.value++;
+    await tester.pump();
+    expect(Progression.xpProgress, greaterThan(0));
+
+    final health = find.byKey(const ValueKey('hud-health'));
+    expect(health, findsOneWidget);
+
+    final fills = find.descendant(of: health, matching: find.byType(ColoredBox));
+    // Track is BoxDecoration (not ColoredBox); fill strips are ColoredBox.
+    expect(fills.evaluate().length, greaterThanOrEqualTo(2));
+
+    final minH = HudLayout.statusBarHeight - 2; // inner height under 1px border
+    for (final el in fills.evaluate()) {
+      final r = tester.getRect(find.byWidget(el.widget).first);
+      expect(r.height, greaterThanOrEqualTo(minH - 0.5),
+          reason: 'status fill height collapsed: $r');
+      expect(r.width, greaterThan(8), reason: 'status fill width empty: $r');
+    }
   });
 }
