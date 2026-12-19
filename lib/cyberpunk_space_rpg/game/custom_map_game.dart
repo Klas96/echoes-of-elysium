@@ -625,7 +625,7 @@ NpcDialogue _miraDialogue() {
 NpcDialogue _eliasDialogue() {
   return NpcDialogue(
     name: 'ELIAS  ·  JUNK VENDOR',
-    color: const Color(0xFFB8C48A),
+    color: const Color(0xFF5B9CFF),
     lines: const [
       'Canal Works eats what the City throws west. I keep the pile honest.',
       'Got drone guts or scrap you do not want? Sell it — or trash it onto my heap and I will sell it back later.',
