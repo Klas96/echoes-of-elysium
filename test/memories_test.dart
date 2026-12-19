@@ -117,6 +117,18 @@ void main() {
     expect(Adventure.endingCoda, contains('paid for it'));
   });
 
+  test('Core drone hack precedes stand-down in journal and coda', () {
+    for (var i = 0; i < 5; i++) {
+      Memories.claimNext();
+    }
+    Adventure.setFlag('gaia_hacked_drones');
+    Adventure.discover('core_drone_hack');
+    expect(Adventure.hasClue('core_drone_hack'), isTrue);
+    expect(Adventure.byId('core_drone_hack')?.title, contains('Swarm Override'));
+    expect(Adventure.endingCoda, contains('swarm still answered'));
+    expect(Memories.endingVoss, contains('rewrites their code'));
+  });
+
   test('woods: two fragments + the boulder open the road; city fragments never do', () {
     GameState.resetMap1();
     GameState.onFragmentCollected();

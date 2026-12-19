@@ -127,7 +127,7 @@ void main() {
     });
 
     test('#27: mid-game and ending cutscenes use their own stills', () {
-      const panels = {'after_sentinel': 3, 'archive_ash': 3, 'ending_a': 5, 'ending_b': 3};
+      const panels = {'after_sentinel': 3, 'archive_ash': 3, 'ending_a': 9, 'ending_b': 3};
       for (final e in panels.entries) {
         final s = _asset(e.key);
         expect(s.panels, hasLength(e.value), reason: e.key);

@@ -12,9 +12,11 @@ is skipped (`once: true` skips it if already seen).
 
 Story spine cutscenes: `awakening` (new game), `coalition` (enter City),
 `memory1`–`memory5` (flashbacks), `after_sentinel` (Sentinel down),
-`archive_ash` (Archive opened), `ending_a` / `ending_b` (Core finale). Every
-cutscene has its own stills (`<id>_pN.webp`); an `image` may still point at
-another folder with an absolute `assets/cutscenes/...` path if art is shared.
+`archive_ash` (Archive opened), `ending_a` / `ending_b` (Core finale).
+`ending_a` panels 4–7 are the Gaia vs Voss Core battle beat (WebP keyframes;
+`CutscenePlayer` has no native video). Every cutscene has its own stills
+(`<id>_pN.webp`); an `image` may still point at another folder with an
+absolute `assets/cutscenes/...` path if art is shared.
 
 Preview while authoring (any panel can be frozen for screenshots):
 

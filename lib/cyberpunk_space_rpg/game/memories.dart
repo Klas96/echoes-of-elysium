@@ -235,8 +235,9 @@ class Memories {
       final buf = StringBuffer(
           'He had treated Gaia like Station Seven — a lattice to erase before it ate a colony. '
           'The full Core proves otherwise: a people who refused war, chose to merge one by one, and left a living key in you. '
-          'Wiping her would mean murdering a civilization to quiet his fear. So he orders every drone to stand down — '
-          'then puts the countermand and the Core package on open UEC channel and resigns his commission, '
+          'Wiping her would mean murdering a civilization to quiet his fear. His drones open fire anyway; '
+          'Gaia rewrites their code mid-volley — then he orders every unit to stand down. '
+          'He puts the countermand and the Core package on open UEC channel and resigns his commission, '
           'knowing Earth will try him for it.');
       if (Adventure.readUecOrders) {
         buf.write(

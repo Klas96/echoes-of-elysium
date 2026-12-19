@@ -1509,8 +1509,11 @@ Future<bool> _confirmCoreActivation(BuildContext context) async {
 Future<void> _activateCoreRecord(BuildContext context) async {
   final nav = Navigator.of(context);
   SaveService.data.setFlag('completed');
-  // Ending A: Voss's stand-down costs him — open-channel confession + resignation.
+  // Ending A: Core battle (Gaia rewrites the swarm) then stand-down price —
+  // open-channel confession + resignation.
   if (Memories.allFound) {
+    Adventure.setFlag('gaia_hacked_drones');
+    Adventure.discover('core_drone_hack');
     Adventure.setFlag('voss_stood_down');
     Adventure.discover('voss_resignation');
   }
