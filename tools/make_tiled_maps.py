@@ -590,7 +590,8 @@ class Level:
             return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
         def floorless(o):
             # mapexit / entry sit on border openings punched after clean_walls
-            # friendshipstone / friendshipmonolith sit on colliding prop tiles
+            # friendshipstone / friendshipmonolith are the ring props themselves
+            # (NightTilesets sprites + hitboxes; no atlas tiles under them)
             return o["name"] in ("darkzone", "ambient", "light", "mapexit",
                                  "friendshipstone", "friendshipmonolith") or (
                 o["name"] == "creature" and o["props"].get("species") in FLYING)
@@ -1742,16 +1743,19 @@ FRIENDSHIP_STONES = (
 FRIENDSHIP_MONOLITH = (27, 19)
 
 def place_friendship_stone_ring(lv):
-    """Stamp the crossroads hexagon + emit aura markers for the game."""
+    """Emit ring gameplay objects (art via NightTilesets — not atlas stamps).
+
+    Atlas `dynamicAbove` standing_stone / monolith stayed day-bright at night
+    (same gap as rock_moss). FriendshipStone / FriendshipMonolith draw the
+    standalone unlit twins + lit engraving overlays.
+    """
     mx, my = FRIENDSHIP_MONOLITH
-    landmark(lv, "monolith", mx, my)
-    for tx, ty, idx in FRIENDSHIP_STONES:
-        landmark(lv, "standing_stone", tx, ty)
-        # Aura marker centred on the 1×1 standing stone tile.
-        lv.obj("friendshipstone", tx * T, ty * T, T, T, index=int(idx))
-    # Monolith is 1×2 (tiles 209 + 225); marker covers both cells.
     mw, mh, _ = lv.ts.props["monolith"]
+    lv.keepout_hard[my:my + mh, mx:mx + mw] = True
     lv.obj("friendshipmonolith", mx * T, my * T, mw * T, mh * T)
+    for tx, ty, idx in FRIENDSHIP_STONES:
+        lv.keepout_hard[ty:ty + 1, tx:tx + 1] = True
+        lv.obj("friendshipstone", tx * T, ty * T, T, T, index=int(idx))
 
 def creature(lv, species, tx, ty, radius, **props):
     place(lv, "creature", tx, ty, species=species, radius=float(radius), **props)

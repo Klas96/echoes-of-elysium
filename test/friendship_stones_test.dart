@@ -60,7 +60,20 @@ void main() {
       expect(mw, 1);
       expect(mh, 2);
 
-      // Six standing_stone props on the props layer.
+      // Art is on friendshipstone objects (NightTilesets) — no atlas stamps.
+      final positions = {
+        for (final o in stones)
+          ((o['x'] as num) / 32, (o['y'] as num) / 32),
+      };
+      expect(positions, {
+        (27.0, 16.0),
+        (30.0, 17.0),
+        (30.0, 22.0),
+        (27.0, 23.0),
+        (24.0, 22.0),
+        (24.0, 17.0),
+      });
+
       final tmj = jsonDecode(File('assets/images/maps/world.tmj').readAsStringSync()) as Map;
       final ts = (tmj['tilesets'] as List).first as Map;
       final first = ts['firstgid'] as int;
@@ -78,21 +91,13 @@ void main() {
       final h = props['height'] as int;
       final data = (props['data'] as List).cast<int>();
       final want = stoneTid + first;
-      final placed = <(int, int)>[];
+      final atlasLeft = <(int, int)>[];
       for (var y = 0; y < h; y++) {
         for (var x = 0; x < w; x++) {
-          if (data[y * w + x] == want) placed.add((x, y));
+          if (data[y * w + x] == want) atlasLeft.add((x, y));
         }
       }
-      expect(placed, hasLength(6));
-      expect(placed.toSet(), {
-        (27, 16),
-        (30, 17),
-        (30, 22),
-        (27, 23),
-        (24, 22),
-        (24, 17),
-      });
+      expect(atlasLeft, isEmpty);
     });
 
     test('stone 0 is glowmoth; mapping follows creatureOrder not befriend order', () {
@@ -140,7 +145,11 @@ void main() {
       expect(colors, hasLength(6));
     });
 
-    test('lit engraving sprites exist and draw above dynamicAbove props', () {
+    test('unlit + lit sprites exist; stones y-sort above the map', () {
+      expect(File('assets/images/$friendshipStoneUnlitAsset').existsSync(), isTrue);
+      expect(File('assets/images/$friendshipMonolithUnlitAsset').existsSync(), isTrue);
+      expect(File('assets/images/obstacles/standing_stone_night.png').existsSync(), isTrue);
+      expect(File('assets/images/obstacles/monolith_night.png').existsSync(), isTrue);
       expect(File('assets/images/$friendshipStoneLitAsset').existsSync(), isTrue);
       expect(File('assets/images/$friendshipMonolithLitAsset').existsSync(), isTrue);
       final stonePng = File('assets/images/$friendshipStoneLitAsset').readAsBytesSync();
@@ -149,7 +158,6 @@ void main() {
       expect(stonePng.length, greaterThan(200));
       expect(monoPng.length, greaterThan(400));
 
-      // Regression: MAP+2 sat under standing_stone tiles so nothing showed.
       final stone = FriendshipStone(Vector2(864, 512), Vector2.all(32), index: 0);
       final mono = FriendshipMonolith(Vector2(864, 608), Vector2(32, 64));
       expect(stone.priority, greaterThan(LayerPriority.MAP + 2));

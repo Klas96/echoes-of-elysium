@@ -51,6 +51,8 @@ class NightTilesets {
     'obstacles/sweetroot_stump_plain.png':
         'obstacles/sweetroot_stump_plain_night.png',
     'obstacles/rock_moss.png': 'obstacles/rock_moss_night.png',
+    'obstacles/standing_stone.png': 'obstacles/standing_stone_night.png',
+    'obstacles/monolith.png': 'obstacles/monolith_night.png',
     'obstacles/road_boulder_closed.png':
         'obstacles/road_boulder_closed_night.png',
     'obstacles/road_boulder_open.png': 'obstacles/road_boulder_open_night.png',
