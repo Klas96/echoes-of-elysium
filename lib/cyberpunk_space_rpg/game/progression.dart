@@ -104,6 +104,16 @@ class Progression {
       damage: 2,
       fireCooldown: 0.95,
     ),
+    'kinship_charm': GearItem(
+      id: 'kinship_charm',
+      name: 'Kinship Charm',
+      blurb:
+          'A soft lattice bead from the woods friendship ring. It warms when every stone is lit.',
+      slot: GearSlot.relic,
+      health: 18,
+      damage: 3,
+      fireCooldown: 0.92,
+    ),
   };
 
   static SaveData get _d => SaveService.data;

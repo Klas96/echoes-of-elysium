@@ -1,6 +1,7 @@
 /// Crossroads friendship stone ring: six satellite standing stones around the
 /// central monolith. When a woods creature is befriended, that stone swaps to a
-/// hard-pixel **lit engraving** sprite (not a soft glow overlay).
+/// hard-pixel **lit engraving** sprite (not a soft glow overlay). Completing
+/// all six settles the Circle of Friends quest (Kinship Charm + glimmer + lore).
 ///
 /// Stone **0** (north, tile 27,16) = **glowmoth** (`creatureOrder[0]`).
 library;
@@ -8,8 +9,12 @@ library;
 import 'package:bonfire/bonfire.dart';
 import 'package:flutter/material.dart';
 
+import '../audio/sfx_manager.dart';
+import '../game/adventure.dart';
+import '../game/quests.dart';
 import 'bonds.dart';
 import 'creature_species.dart';
+import 'interaction.dart';
 
 /// Creature id for satellite [index] (`creatureOrder[index]`).
 String? friendshipStoneCreature(int index) {
@@ -103,7 +108,8 @@ class FriendshipStone extends GameComponent {
 }
 
 /// Draws the lit monolith sprite when all six woods creatures are friends.
-class FriendshipMonolith extends GameComponent {
+/// Interactable: cold-stone hint until lit; READ/TOUCH settles or re-reads lore.
+class FriendshipMonolith extends GameComponent with Interactable {
   bool _lit = false;
   Sprite? _litSprite;
   final _paint = Paint()..filterQuality = FilterQuality.none;
@@ -119,6 +125,52 @@ class FriendshipMonolith extends GameComponent {
       );
 
   @override
+  double get interactRadius => 40;
+
+  @override
+  bool get canFocus => true;
+
+  @override
+  PromptInfo get prompt {
+    if (!_lit) {
+      return PromptInfo.note(
+        'Cold stone · ${friendshipStonesLitCount()}/${creatureOrder.length} friends lit',
+      );
+    }
+    if (Quests.status('friendship_ring') != QuestStatus.turnedIn) {
+      return const PromptInfo('TOUCH THE RING');
+    }
+    return const PromptInfo('READ THE RING');
+  }
+
+  @override
+  void interact() {
+    _syncLit();
+    if (!_lit) {
+      GameToast.show(
+        'FRIENDSHIP RING',
+        body:
+            'Befriend every woods creature — each stone wakes, then the monolith.',
+        color: const Color(0xFFCFE8FF),
+        compact: true,
+        seconds: 3.2,
+      );
+      return;
+    }
+    // Heal saves where all six friends exist but the quest never settled.
+    if (Quests.onCreatureBefriended()) return;
+    SfxManager().playChime();
+    final clue = Adventure.byId('friendship_ring');
+    GameToast.show(
+      'CIRCLE OF FRIENDS',
+      body: clue?.body ??
+          'The monolith hums. Six friends woke the lattice.',
+      color: const Color(0xFFE8D0FF),
+      seconds: 4.2,
+    );
+  }
+
+  @override
   Future<void> onLoad() async {
     _litSprite = await Sprite.load(friendshipMonolithLitAsset);
     return super.onLoad();
@@ -128,13 +180,21 @@ class FriendshipMonolith extends GameComponent {
   void onMount() {
     super.onMount();
     _syncLit();
-    Bonds.revision.addListener(_syncLit);
+    Bonds.revision.addListener(_onBonds);
   }
 
   @override
   void onRemove() {
-    Bonds.revision.removeListener(_syncLit);
+    Bonds.revision.removeListener(_onBonds);
     super.onRemove();
+  }
+
+  void _onBonds() {
+    final wasLit = _lit;
+    _syncLit();
+    // If the sixth friend was made while this marker is on-screen, settle
+    // the quest even if the befriend call site forgot to notify Quests.
+    if (!wasLit && _lit) Quests.onCreatureBefriended();
   }
 
   void _syncLit() {

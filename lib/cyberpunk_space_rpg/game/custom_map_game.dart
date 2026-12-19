@@ -232,6 +232,11 @@ NpcDialogue _ashaDialogue() {
   final woodsGoalLine = [
     if (GameState.level == 1 && !GameState.portalUnlocked.value && !Gates.allOpen('woods')) woodsGoal.goalLine,
   ];
+  final ringDone = Quests.status('friendship_ring') == QuestStatus.turnedIn;
+  final ringLine = [
+    if (ringDone)
+      'You woke the crossroads ring. That kinship charm is the woods saying thank you — keep it close.',
+  ];
   return NpcDialogue(
     name: 'ASHA  ·  EX-UEC',
     color: const Color(0xFFFFAA00),
@@ -240,12 +245,14 @@ NpcDialogue _ashaDialogue() {
             'You\'ve got the override. Find a UEC field terminal if you want the real Station Seven orders.',
             'I\'m still watching. Trust Gaia if you must — but keep your eyes open.',
             ...woodsGoalLine,
+            ...ringLine,
           ]
         : [
             'Keep moving. Name\'s Asha — ex-UEC. I deserted after they ordered me to erase a "sympathetic" AI on Station Seven.',
             'Three hundred colonists went dark when that lattice woke. Voss still carries their names. That\'s why he hunts Gaia.',
             'I kept one UEC override key. If Gaia turns out to be a lie, I can still cut her signal. Don\'t make me use it.',
             ...woodsGoalLine,
+            ...ringLine,
           ],
     voicePaths: hasKey
         ? const [

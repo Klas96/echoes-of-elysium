@@ -5,6 +5,10 @@ import 'package:bonfire/bonfire.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/bonds.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/creature_species.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/friendship_stones.dart';
+import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/interaction.dart';
+import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/adventure.dart';
+import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/progression.dart';
+import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/quests.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/save_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -150,6 +154,23 @@ void main() {
       final mono = FriendshipMonolith(Vector2(864, 608), Vector2(32, 64));
       expect(stone.priority, greaterThan(LayerPriority.MAP + 2));
       expect(mono.priority, greaterThan(LayerPriority.MAP + 2));
+    });
+
+    test('monolith is interactable; cold until lit, then claims the quest reward', () {
+      final mono = FriendshipMonolith(Vector2(864, 608), Vector2(32, 64));
+      expect(mono.canFocus, isTrue);
+      expect(mono.prompt.enabled, isFalse);
+      expect(mono.prompt.note, contains('0/6'));
+
+      for (final id in creatureOrder) {
+        Bonds.befriend(id);
+      }
+      // Mimic Bonds.revision listener without mounting.
+      mono.interact();
+      expect(Quests.status('friendship_ring'), QuestStatus.turnedIn);
+      expect(Progression.inventory, contains('kinship_charm'));
+      expect(Adventure.hasClue('friendship_ring'), isTrue);
+      expect(GameToast.current.value?.title, contains('FRIENDSHIP RING'));
     });
   });
 }
