@@ -7,7 +7,11 @@
   ],
   "panelDuration": 7.5,
   "crossfade": 0.9,
-  "note": "Good ending: dedicated stills (#27). Extra Voss lines explain the stand-down and his price (text-only where VO would mismatch). EOE-125: accountability after stand-down.",
+  "note": "Good ending: dedicated stills (#27). videoBeat plays core_battle.mp4 after p3; panels 4–7 are WebP keyframe fallback. Battle precedes stand-down. Extra Voss lines explain the stand-down and his price (text-only where VO would mismatch). EOE-125: accountability after stand-down. EOE-129: Core battle beat.",
+  "videoBeat": {
+    "file": "core_battle.mp4",
+    "replacePanels": [4, 5, 6, 7]
+  },
   "panels": [
     {
       "image": "ending_a_p1.webp",
@@ -77,6 +81,97 @@
     },
     {
       "image": "ending_a_p4.webp",
+      "duration": 6.5,
+      "pan": {
+        "from": [
+          1.0,
+          0.5,
+          0.5
+        ],
+        "to": [
+          1.06,
+          0.48,
+          0.45
+        ]
+      },
+      "lines": [
+        {
+          "speaker": "VOSS",
+          "text": "Final perimeter. UEC drones \u2014 engage the lattice."
+        }
+      ]
+    },
+    {
+      "image": "ending_a_p5.webp",
+      "duration": 6.5,
+      "pan": {
+        "from": [
+          1.05,
+          0.55,
+          0.5
+        ],
+        "to": [
+          1.0,
+          0.45,
+          0.48
+        ]
+      },
+      "fx": "flash red over 0.8 s",
+      "lines": [
+        {
+          "speaker": "N",
+          "text": "Red fire fills the Core. The wipe protocol still answers him."
+        }
+      ]
+    },
+    {
+      "image": "ending_a_p6.webp",
+      "duration": 7.0,
+      "pan": {
+        "from": [
+          1.08,
+          0.45,
+          0.42
+        ],
+        "to": [
+          1.0,
+          0.5,
+          0.5
+        ]
+      },
+      "fx": "brighten green over 1.8 s",
+      "lines": [
+        {
+          "speaker": "GAIA",
+          "text": "Your drones speak my language now. I rewrite the fire before it lands."
+        }
+      ]
+    },
+    {
+      "image": "ending_a_p7.webp",
+      "duration": 6.5,
+      "pan": {
+        "from": [
+          1.0,
+          0.5,
+          0.5
+        ],
+        "to": [
+          1.05,
+          0.52,
+          0.45
+        ]
+      },
+      "fx": "pulse cyan over 2.2 s",
+      "lines": [
+        {
+          "speaker": "N",
+          "text": "Blue replaces red on every chassis. The swarm turns \u2014 listening to her, not him."
+        }
+      ]
+    },
+    {
+      "image": "ending_a_p8.webp",
       "pan": {
         "from": [
           1.0,
@@ -120,7 +215,7 @@
       ]
     },
     {
-      "image": "ending_a_p5.webp",
+      "image": "ending_a_p9.webp",
       "pan": {
         "from": [
           1.06,

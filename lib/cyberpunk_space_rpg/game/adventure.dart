@@ -194,6 +194,10 @@ class Adventure {
         'Voss\'s open-channel confession still hangs in the colony net: countermand, Core package, resignation. '
         'The Nest will remember that a UEC commander chose a people over his clearance — and paid for it on the record.');
     }
+    if (flag('gaia_hacked_drones') || hasClue('core_drone_hack')) {
+      parts.add(
+        'Before the stand-down, his swarm still answered the wipe. Gaia took their code — and the Core kept its light.');
+    }
     if (readUecOrders) {
       parts.add(
         'The Station Seven orders stay on your slate — not as a weapon, but as proof that fear already wrote UEC policy once.');
@@ -349,6 +353,14 @@ class Adventure {
       body:
           'UEC Command record: countermand of the Gaia wipe, Core evidence attached, commission resigned. '
           'He chose a people over his clearance — and put both on the record, knowing Earth would try him for it.',
+      where: 'Core · Ending A',
+    ),
+    ClueDef(
+      id: 'core_drone_hack',
+      title: 'Core · Swarm Override',
+      body:
+          'At the Core, Voss\'s drones opened fire on the lattice. Gaia rewrote their code mid-volley — blue for red. '
+          'Only then did he order every unit to stand down.',
       where: 'Core · Ending A',
     ),
     ClueDef(
