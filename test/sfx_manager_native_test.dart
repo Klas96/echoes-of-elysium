@@ -131,23 +131,39 @@ void main() {
     expect(foot.calls, isEmpty);
   });
 
-  test('playFootstep does stop → setVolume → play (not seek+resume)', () async {
+  test('init warms fixed one-shot sources (footstep etc.)', () async {
+    await sfx.init();
+    final foot = created.first;
+    expect(
+      foot.calls.contains('setSource:AssetSource'),
+      isTrue,
+      reason: 'warm decode once; walk must resume, not re-play AssetSource',
+    );
+  });
+
+  test('playFootstep uses stop → setVolume → resume on warmed source (EOE-118)',
+      () async {
     await sfx.init();
     final foot = created.first;
     foot.calls.clear();
     await sfx.playFootstep();
+    await Future<void>.delayed(const Duration(milliseconds: 5));
     final seq = foot.calls
         .where((c) =>
             c == 'stop' ||
             c.startsWith('setVolume:') ||
             c.startsWith('play:') ||
             c.startsWith('seek:') ||
-            c == 'resume')
+            c == 'resume' ||
+            c.startsWith('setSource:'))
         .toList();
     expect(seq.length, 3);
     expect(seq[0], 'stop');
     expect(seq[1], startsWith('setVolume:'));
-    expect(seq[2], startsWith('play:'));
+    expect(seq[2], 'resume');
+    expect(foot.calls.any((c) => c.startsWith('seek:')), isFalse);
+    expect(foot.calls.any((c) => c.startsWith('play:')), isFalse);
+    expect(foot.calls.any((c) => c.startsWith('setSource:')), isFalse);
   });
 
   test('pauseForAppLifecycle stops one-shots and shoot pool; resume is no-op',

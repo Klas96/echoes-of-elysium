@@ -42,6 +42,16 @@ class NightTilesets {
   static bool _loaded = false;
   static bool _night = false;
 
+  /// Last night flag we fully applied; null until the first apply.
+  static bool? _appliedNight;
+
+  /// Frames since last catch-up scan while night state is stable.
+  static int _catchUpFrames = 0;
+
+  /// ~1 Hz catch-up for sprites cached after the first swap (late tiles).
+  /// Full spriteCache walks every frame were a walk/night lag hotspot (EOE-118).
+  static const catchUpEveryFrames = 60;
+
   /// Whether cached sprites currently point at night sheets.
   static bool get night => _night;
 
@@ -58,10 +68,19 @@ class NightTilesets {
   }
 
   /// Retarget every map sprite that uses a known day sheet.
-  /// Safe every frame: only writes when a sprite still points at the wrong
-  /// image (covers tiles cached after the first night sync).
-  static void apply(bool night) {
+  ///
+  /// Full cache walks only on day↔night transitions (and a throttled catch-up
+  /// for tiles registered after the first sync). Calling every frame from
+  /// [_CameraProbe] used to scan thousands of sprites × every sheet pair.
+  static void apply(bool night, {bool force = false}) {
     if (!_loaded) return;
+    if (!force && _appliedNight == night) {
+      if (++_catchUpFrames < catchUpEveryFrames) return;
+      _catchUpFrames = 0;
+    } else {
+      _catchUpFrames = 0;
+    }
+    _appliedNight = night;
     _night = night;
     for (final e in pairs.entries) {
       final dayImg = Flame.images.fromCache(e.key);
@@ -84,5 +103,7 @@ class NightTilesets {
   static void reset() {
     _night = false;
     _loaded = false;
+    _appliedNight = null;
+    _catchUpFrames = 0;
   }
 }

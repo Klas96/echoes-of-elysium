@@ -16,7 +16,10 @@ import 'sfx_audio_port.dart';
 /// under [ReleaseMode.stop]; native `stop` is pause+seek(0) without releasing.
 /// Fire must be `stop` → `setVolume` → `resume` on the warmed source — never
 /// `play(AssetSource)`, which re-`setSource`s and `prepareAsync`s every shot
-/// (EOE-103 lag after #143). Never Dart `seek` (30s seekComplete hang).
+/// (EOE-103 lag after #143). Fixed one-shots (footstep / damage / portal /
+/// chime / heal) use the same warmed stop→resume path — walk footsteps were
+/// still paying prepareAsync every step (EOE-118). Never Dart `seek`
+/// (30s seekComplete hang).
 ///
 /// VO reuses a warmed MediaPlayer on Android/iOS (stop→play chain; VO assets
 /// change per line so re-setSource is required). Dispose+recreate every line
@@ -163,6 +166,12 @@ class SfxManager {
         _chime!.setReleaseMode(ReleaseMode.stop),
         _heal!.setReleaseMode(ReleaseMode.stop),
         _voice!.setReleaseMode(ReleaseMode.stop),
+        // Decode once; one-shots only resume() (same as shoot / EOE-103).
+        _footstep!.setSource(AssetSource(_footAsset)),
+        _damage!.setSource(AssetSource(_damageAsset)),
+        _portal!.setSource(AssetSource(_portalAsset)),
+        _chime!.setSource(AssetSource(_chimeAsset)),
+        _heal!.setSource(AssetSource(_healAsset)),
       ]);
       _ready = true;
       await _applyVolumes();
@@ -245,15 +254,22 @@ class SfxManager {
     if (!_ready) await init();
     final p = player;
     if (p == null) return;
+    // Unawaited fire — footsteps while jogging must not serialize on audio I/O.
+    unawaited(_fireWarmed(p, _volumeForAsset(asset), asset));
+  }
+
+  Future<void> _fireWarmed(SfxAudioPort p, double vol, String label) async {
     final gen = (_oneShotGen[p] = (_oneShotGen[p] ?? 0) + 1);
     try {
+      // Same MediaPlayer path as shoot: stop keeps source prepared; resume
+      // starts immediately. play(AssetSource) re-prepares every call.
       await p.stop();
       if (_oneShotGen[p] != gen || !_audible) return;
-      await p.setVolume(_volumeForAsset(asset));
+      await p.setVolume(vol);
       if (_oneShotGen[p] != gen || !_audible) return;
-      await p.play(AssetSource(asset));
+      await p.resume();
     } catch (e) {
-      debugPrint('SfxManager play($asset): $e');
+      debugPrint('SfxManager play($label): $e');
     }
   }
 
