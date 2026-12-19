@@ -56,4 +56,7 @@ from `core_big`, and `city/prop_planter_flowers_extra.png` is a spare that no ti
 `src_prop()` in `tools/v2lib.py` fits each one into its footprint: a 1x1 prop as large as the tile allows, bigger props inside
 the v1 art bbox plus up to 6 px (never past the tile footprint), docks/fences stretched edge to edge so they join. Then a
 premultiplied box downscale, a per-prop adaptive palette (20-28 colours), a 1px navy outline and a 2px soft drop shadow.
-Steam/smoke wisps (steam_vent, crashed_ship, energy_brazier) keep one translucent alpha level (150).
+Steam/smoke on props: `crashed_ship` / `energy_brazier` may keep one translucent
+alpha level (150) for baked wisps. Vent grates (`steam_vent`, Canal Works
+`vent_stack`) stay smoke-free on the plate — ambient `steam_loop` provides the
+plume so static + animated smoke never double up.

@@ -815,6 +815,7 @@ class Level:
         """Gameplay overlays for static props that should feel alive (steam, embers)."""
         kinds = {
             "steam_vent": "steam",
+            "vent_stack": "steam",         # Canal Works grate (junkyard rename of steam_vent)
             "rooftop_vent": "steam",
             "crashed_ship": "smoke",       # the wreck still smoulders
             "campfire": "ember",
@@ -850,6 +851,10 @@ class Level:
     # emitter point (px from the prop's top-left) where the default above misses the art
     EMITTERS = {
         "crashed_ship": (52, 62),      # skiff fuselage ridge behind the canopy (#47); block top is empty air
+        # Grate mouth (~mid tile). Default 0.15*h sits in empty air above the plate
+        # after baked plume was stripped — plume base must kiss the lid.
+        "steam_vent": (16, 18),
+        "vent_stack": (16, 18),
     }
 
     CHIMNEYS = {

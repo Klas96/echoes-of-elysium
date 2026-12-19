@@ -128,6 +128,41 @@ void main() {
     expect(AmbientPropFx.sheetFor('ember'), 'fire_loop');
   });
 
+  testWidgets('Canal Works vent_stack has steam ambient and no baked plume', (tester) async {
+    // Plate art must not carry a static smoke underlay (EOE-124); ambient
+    // steam_loop is the single plume. vent_stack = junkyard local id 198.
+    await tester.runAsync(() async {
+      final codec = await ui.instantiateImageCodec(
+          File('assets/images/maps/tilesets/junkyard.png').readAsBytesSync());
+      final image = (await codec.getNextFrame()).image;
+      final bd = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      expect(bd, isNotNull);
+      const tid = 198, cols = 16, t = 32;
+      final ox = (tid % cols) * t, oy = (tid ~/ cols) * t;
+      var alpha150 = 0, aboveFrame = 0;
+      for (var j = 0; j < t; j++) {
+        for (var i = 0; i < t; i++) {
+          final off = ((oy + j) * image.width + (ox + i)) * 4;
+          final a = bd!.getUint8(off + 3);
+          if (a == 150) alpha150++;
+          if (j < 14 && a > 0) aboveFrame++;
+        }
+      }
+      expect(alpha150, 0, reason: 'no translucent baked wisps on vent_stack');
+      expect(aboveFrame, 0, reason: 'no floating baked plume above the grate frame');
+    });
+
+    final tmj = jsonDecode(File('assets/images/maps/world6.tmj').readAsStringSync()) as Map;
+    final steam = [
+      for (final l in (tmj['layers'] as List).cast<Map>())
+        for (final o in (l['objects'] as List? ?? const []).cast<Map>())
+          if (o['name'] == 'ambient')
+            for (final p in (o['properties'] as List).cast<Map>())
+              if (p['name'] == 'kind' && p['value'] == 'steam') p
+    ];
+    expect(steam, isNotEmpty, reason: 'world6 vents emit ambient steam');
+  });
+
   testWidgets('story gate closed / open / pulse art (#34)', (tester) async {
     await expectSize(tester, '$sprites/obstacles/story_gate.png', 96, 96);
     await expectSize(tester, '$sprites/obstacles/story_gate_open.png', 96, 96);
