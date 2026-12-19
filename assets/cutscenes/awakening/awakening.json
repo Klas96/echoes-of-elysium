@@ -5,7 +5,12 @@
     1280,
     720
   ],
-  "note": "Images contain no text. Draw subtitles in the lower fifth; scale with cover/fit. Pans are gentle (Ken Burns), ~6-8 s per panel, 0.8 s crossfade.",
+  "note": "EOE-130: videoBeat plays opening_nest.mp4 (phone) / opening_nest_web.mp4 (browser) for the whole intro; panels 1–5 remain WebP fallback. Images contain no text. Subtitles in the lower fifth on stills.",
+  "videoBeat": {
+    "file": "opening_nest.mp4",
+    "fileWeb": "opening_nest_web.mp4",
+    "replacePanels": [1, 2, 3, 4, 5]
+  },
   "panels": [
     {
       "image": "awakening_p1.webp",
