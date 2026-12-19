@@ -6,6 +6,7 @@ import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/save_service.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/story_beats.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/ui/cutscene_player.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/ui/cutscenes.dart';
+import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/ui/video_cutscene.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -135,6 +136,14 @@ void main() {
           expect(s.panels[i].image, 'assets/cutscenes/${e.key}/${e.key}_p${i + 1}.webp');
         }
       }
+      final endingA = _asset('ending_a');
+      final beat = endingA.videoBeat!;
+      expect(beat.asset, 'assets/cutscenes/ending_a/core_battle.mp4');
+      expect(File(beat.asset).existsSync(), isTrue);
+      expect(beat.replaceFrom, 3);
+      expect(beat.replaceTo, 7);
+      expect(endingA.slice(0, 3).panels, hasLength(3));
+      expect(endingA.slice(7, 9).panels.last.image, endsWith('ending_a_p9.webp'));
       // Red pulse on the Sentinel's visor: a soft spot, not a mask.
       final visor = _asset('after_sentinel').panels[0].effects.single;
       expect(visor.type, 'pulse');
@@ -365,6 +374,44 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(finished, isTrue);
+    });
+
+    testWidgets('ending_a videoBeat falls back to WebP panels when forced', (tester) async {
+      tester.view.physicalSize = const Size(1280, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      var finished = false;
+      final scene = _asset('ending_a');
+      expect(scene.videoBeat, isNotNull);
+
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: CutsceneWithOptionalVideo(
+            scene: scene,
+            forceWebpFallback: true,
+            onFinished: () => finished = true,
+          ),
+        ),
+      ));
+      await tester.pump();
+      // Starts on illustrated pre-beat — never mounts the MP4 player.
+      expect(find.byType(VideoCutscenePlayer), findsNothing);
+      expect(find.byType(CutscenePlayer), findsOneWidget);
+      expect(finished, isFalse);
+
+      // Skip pre → fallback battle panels (still WebP, still no video).
+      for (var i = 0; i < 80 && find.text('SKIP  ▸▸').evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.tap(find.text('SKIP  ▸▸'));
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(finished, isFalse);
+      expect(find.byType(VideoCutscenePlayer), findsNothing);
+      expect(find.byType(CutscenePlayer), findsOneWidget);
+      // Drain CutscenePlayer's precache timeout so the binding stays clean.
+      await tester.pump(const Duration(seconds: 4));
     });
   });
 

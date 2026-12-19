@@ -7,7 +7,11 @@
   ],
   "panelDuration": 7.5,
   "crossfade": 0.9,
-  "note": "Good ending: dedicated stills (#27). Panels 4–7: Gaia vs Voss Core battle (keyframes from kling45-take3-core; no native video in CutscenePlayer). Battle precedes stand-down. Extra Voss lines explain the stand-down and his price (text-only where VO would mismatch). EOE-125: accountability after stand-down. EOE-129: Core battle beat.",
+  "note": "Good ending: dedicated stills (#27). videoBeat plays core_battle.mp4 after p3; panels 4–7 are WebP keyframe fallback. Battle precedes stand-down. Extra Voss lines explain the stand-down and his price (text-only where VO would mismatch). EOE-125: accountability after stand-down. EOE-129: Core battle beat.",
+  "videoBeat": {
+    "file": "core_battle.mp4",
+    "replacePanels": [4, 5, 6, 7]
+  },
   "panels": [
     {
       "image": "ending_a_p1.webp",

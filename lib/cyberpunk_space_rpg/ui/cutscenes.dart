@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../game/game_input.dart';
 import '../game/save_service.dart';
 import 'cutscene_player.dart';
+import 'video_cutscene.dart';
 
 /// Story cutscenes by id. Each lives in `assets/cutscenes/<id>/<id>.json`
 /// next to its images, and is marked seen in the save as the story flag
@@ -56,10 +57,19 @@ class Cutscenes {
 /// Full-screen page for a story cutscene: plays it, marks it seen, then
 /// continues to [then] (the game screen).
 class CutsceneScreen extends StatefulWidget {
-  const CutsceneScreen({super.key, required this.id, required this.then});
+  const CutsceneScreen({
+    super.key,
+    required this.id,
+    required this.then,
+    this.forceWebpFallback = false,
+  });
 
   final String id;
   final WidgetBuilder then;
+
+  /// Test seam: Ending A (and any scene with [Cutscene.videoBeat]) uses WebP
+  /// panels instead of the MP4.
+  final bool forceWebpFallback;
 
   @override
   State<CutsceneScreen> createState() => _CutsceneScreenState();
@@ -67,6 +77,27 @@ class CutsceneScreen extends StatefulWidget {
 
 class _CutsceneScreenState extends State<CutsceneScreen> {
   bool _leaving = false;
+  Cutscene? _scene;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
+  }
+
+  Future<void> _load() async {
+    try {
+      final scene = await loadCutscene(Cutscenes.assetFor(widget.id));
+      if (!mounted) return;
+      setState(() => _scene = scene);
+    } catch (e, st) {
+      debugPrint('CutsceneScreen: could not load ${widget.id}: $e\n$st');
+      if (!mounted) return;
+      await _done();
+    }
+  }
 
   Future<void> _done() async {
     if (_leaving) return;
@@ -81,9 +112,16 @@ class _CutsceneScreenState extends State<CutsceneScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scene = _scene;
     return Scaffold(
       backgroundColor: Colors.black,
-      body: CutscenePlayer(asset: Cutscenes.assetFor(widget.id), onFinished: _done),
+      body: scene == null
+          ? const SizedBox.expand()
+          : CutsceneWithOptionalVideo(
+              scene: scene,
+              onFinished: _done,
+              forceWebpFallback: widget.forceWebpFallback,
+            ),
     );
   }
 }

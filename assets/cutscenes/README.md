@@ -13,8 +13,13 @@ is skipped (`once: true` skips it if already seen).
 Story spine cutscenes: `awakening` (new game), `coalition` (enter City),
 `memory1`–`memory5` (flashbacks), `after_sentinel` (Sentinel down),
 `archive_ash` (Archive opened), `ending_a` / `ending_b` (Core finale).
-`ending_a` panels 4–7 are the Gaia vs Voss Core battle beat (WebP keyframes;
-`CutscenePlayer` has no native video). Every cutscene has its own stills
+`ending_a` inserts a compressed MP4 Core battle (`videoBeat` →
+`core_battle.mp4`) after panel 3; panels 4–7 remain as WebP keyframe fallback
+if video init fails. Optional JSON:
+
+    "videoBeat": { "file": "core_battle.mp4", "replacePanels": [4, 5, 6, 7] }
+
+(`replacePanels` are 1-based). Every cutscene has its own stills
 (`<id>_pN.webp`); an `image` may still point at another folder with an
 absolute `assets/cutscenes/...` path if art is shared.
 
