@@ -265,6 +265,101 @@ class DialogChrome {
     );
   }
 
+  /// Gate / place-jump destination row — same left-bar grammar as [choiceButton],
+  /// with an optional blurb under the label. No soft Material radius.
+  static Widget listButton({
+    required String label,
+    required Color accent,
+    required VoidCallback onTap,
+    String? blurb,
+    bool compact = false,
+    bool primary = false,
+  }) {
+    final padH = compact ? 12.0 : (primary ? 16.0 : 14.0);
+    final padV = compact ? 8.0 : (primary ? 12.0 : 10.0);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        splashColor: accent.withValues(alpha: 0.18),
+        highlightColor: accent.withValues(alpha: 0.08),
+        child: Ink(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: primary ? 0.14 : 0.06),
+            border: Border(
+              left: BorderSide(color: accent, width: primary ? 3 : 2),
+              top: BorderSide(
+                  color: accent.withValues(alpha: primary ? 0.85 : 0.55),
+                  width: 1),
+              right: BorderSide(
+                  color: accent.withValues(alpha: primary ? 0.85 : 0.55),
+                  width: 1),
+              bottom: BorderSide(
+                  color: accent.withValues(alpha: primary ? 0.85 : 0.55),
+                  width: 1),
+            ),
+          ),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: choiceStyle(accent, compact: compact).copyWith(
+                    fontSize: compact
+                        ? (primary ? 12.0 : 11.5)
+                        : (primary ? 14.0 : 13.0),
+                    letterSpacing: primary ? 1.2 : 0.8,
+                  ),
+                ),
+                if (blurb != null && blurb.isNotEmpty) ...[
+                  SizedBox(height: compact ? 2 : 3),
+                  Text(
+                    blurb,
+                    style: bodyStyle(compact: true, dim: true).copyWith(
+                      fontSize: compact ? 10 : 11,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Muted dismiss / cancel text (LEAVE / NOT YET / CLOSE) — no pill chrome.
+  static Widget textAction({
+    required String label,
+    required VoidCallback onTap,
+    bool compact = false,
+  }) {
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 8 : 12,
+          vertical: compact ? 4 : 8,
+        ),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: mute,
+          fontSize: compact ? 10 : 11,
+          letterSpacing: 1.2,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
   /// Square hard crop for toast portraits (no soft rounded clip).
   static Widget portrait(String asset, {double size = 44}) {
     return Container(
