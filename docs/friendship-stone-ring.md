@@ -20,10 +20,11 @@ Props come from the woods tileset (`standing_stone`, `monolith`). Gameplay objec
 
 ## Look
 
-- **Hard-pixel** stone art unchanged (mossy grey + cyan runes / purple crystal inset).
-- **Soft radial auras** (plus a small additive nucleus) drawn **above** the `dynamicAbove` stone props so the wake is visible by day. Stronger at night.
-- Per-creature tint: moth lavender, fox green, turtle slate, puffcap hush-green, brookling cyan, hushdeer pale gold. Monolith uses a soft purple matching its crystal.
+- **Unlit:** woods tileset `standing_stone` / `monolith` (dark recessed engravings).
+- **Lit:** hard-pixel sprite swap — bright cyan engraving ladder on satellites, bright purple crystal on the monolith. No soft glow overlay.
+- Assets: `assets/images/obstacles/standing_stone_lit.png` (32×32), `monolith_lit.png` (32×64). Rebuild: `python3 tools/build_friendship_stone_lit.py` (gen jpg → NN stamp onto unlit cell).
+- Readable from distance: hot white/cyan (or purple) cores with 1px hard rim, same silhouette as the map prop.
 
 ## Runtime
 
-`lib/cyberpunk_space_rpg/creatures/friendship_stones.dart` listens to `Bonds.revision`. Priority uses `LayerPriority.getComponentPriority` (not `MAP+2`) so auras are not buried under standing-stone tiles.
+`FriendshipStone` / `FriendshipMonolith` listen to `Bonds.revision` and, when lit, draw the lit sheet **above** the `dynamicAbove` prop (`getComponentPriority`).

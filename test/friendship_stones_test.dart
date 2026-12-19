@@ -131,12 +131,20 @@ void main() {
       expect(friendshipMonolithLit(), isTrue);
     });
 
-    test('each stone has a distinct soft-aura colour', () {
+    test('each stone has a distinct label colour', () {
       final colors = {for (var i = 0; i < 6; i++) friendshipStoneColor(i)};
       expect(colors, hasLength(6));
     });
 
-    test('lit auras draw above dynamicAbove stone props', () {
+    test('lit engraving sprites exist and draw above dynamicAbove props', () {
+      expect(File('assets/images/$friendshipStoneLitAsset').existsSync(), isTrue);
+      expect(File('assets/images/$friendshipMonolithLitAsset').existsSync(), isTrue);
+      final stonePng = File('assets/images/$friendshipStoneLitAsset').readAsBytesSync();
+      final monoPng = File('assets/images/$friendshipMonolithLitAsset').readAsBytesSync();
+      // PNG signature + non-trivial size (hard-pixel sheet, not empty).
+      expect(stonePng.length, greaterThan(200));
+      expect(monoPng.length, greaterThan(400));
+
       // Regression: MAP+2 sat under standing_stone tiles so nothing showed.
       final stone = FriendshipStone(Vector2(864, 512), Vector2.all(32), index: 0);
       final mono = FriendshipMonolith(Vector2(864, 608), Vector2(32, 64));
