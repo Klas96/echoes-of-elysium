@@ -7,7 +7,7 @@
   ],
   "panelDuration": 7.5,
   "crossfade": 0.9,
-  "note": "Good ending: dedicated stills (#27). Extra Voss lines explain the stand-down (text-only where VO would mismatch).",
+  "note": "Good ending: dedicated stills (#27). Extra Voss lines explain the stand-down and his price (text-only where VO would mismatch). EOE-125: accountability after stand-down.",
   "panels": [
     {
       "image": "ending_a_p1.webp",
@@ -107,8 +107,15 @@
         },
         {
           "speaker": "VOSS",
-          "text": "Station Seven was a wound. This\u2026 this is a people. I was wrong about what they were. I will not erase a civilization to quiet my fear.",
-          "voice": "audio/voices/cut_ending_a_p4_l2.mp3"
+          "text": "Station Seven was a wound. This\u2026 this is a people. I was wrong about what they were."
+        },
+        {
+          "speaker": "VOSS",
+          "text": "UEC Command \u2014 open record. I countermand the wipe. Core package attached: choosings, living key, my Station Seven fear model. On the record."
+        },
+        {
+          "speaker": "VOSS",
+          "text": "I resign my commission effective now. Court-martial me if Earth needs a name. I will not erase a civilization to quiet my fear."
         }
       ]
     },

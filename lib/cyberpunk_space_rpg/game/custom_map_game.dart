@@ -1509,6 +1509,11 @@ Future<bool> _confirmCoreActivation(BuildContext context) async {
 Future<void> _activateCoreRecord(BuildContext context) async {
   final nav = Navigator.of(context);
   SaveService.data.setFlag('completed');
+  // Ending A: Voss's stand-down costs him — open-channel confession + resignation.
+  if (Memories.allFound) {
+    Adventure.setFlag('voss_stood_down');
+    Adventure.discover('voss_resignation');
+  }
   await _leaveMap();
   final endingId = Memories.allFound ? Cutscenes.endingA : Cutscenes.endingB;
   nav.pushReplacement(Cutscenes.route(
@@ -3532,6 +3537,8 @@ class _VictoryScreen extends StatelessWidget {
             'who refused a winnable war, merged into Gaia so their dying sun could not erase them, '
             'and left the Core lock in a living mind (yours, rewritten when you were six).\n\n'
             '${Memories.endingVoss}\n\n'
+            'He does not walk away clean. The stand-down goes on open UEC record with his resignation. '
+            'Whatever Earth does next, the wipe stops because a commander burned his own name to stop it.\n\n'
             'Gaia exits caretaker lockdown under soft load. She will learn the colony\'s threat model — not overwrite it. Elysium stays online.'
         : 'You opened the Core — bright, but incomplete.\n\n'
             'Gaps remain. Voss still cannot tell "people who asked" from "lattice that kills." '
