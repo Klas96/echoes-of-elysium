@@ -143,6 +143,11 @@ void main() {
     expect(HudLayout.compactChips(915 - 24), isFalse);
   });
 
+  test('status cluster width beats the old 140px stub', () {
+    expect(HudLayout.statusClusterWidth(const Size(915, 412)), greaterThan(140));
+    expect(HudLayout.statusClusterWidth(const Size(1440, 900)), lessThanOrEqualTo(280));
+  });
+
   test('ability bar pins to bottom on phone / narrow', () {
     // Tests default to Android (isTouch).
     expect(HudLayout.abilityBottom(const Size(412, 915)), 0);
@@ -218,5 +223,25 @@ void main() {
           reason: 'status fill height collapsed: $r');
       expect(r.width, greaterThan(8), reason: 'status fill width empty: $r');
     }
+  });
+
+  testWidgets('HP/XP tracks match the chip button row width', (tester) async {
+    await pumpHud(tester, const Size(412, 915));
+    CustomPlayer.healthNotifier.value = CustomPlayer.maxHealth;
+    SaveService.data.xp = 25;
+    Progression.revision.value++;
+    await tester.pump();
+
+    final cluster = tester.getRect(find.byKey(const ValueKey('hud-bar-cluster')));
+    final chips = tester.getRect(find.byKey(const ValueKey('hud-chips')));
+    final health = find.byKey(const ValueKey('hud-health'));
+    final fills = find.descendant(of: health, matching: find.byType(ColoredBox));
+    expect(fills, findsWidgets);
+    final hpFill = tester.getRect(find.byWidget(fills.evaluate().first.widget));
+    // Portrait: bars + chip slot share the Expanded column beside the tracker.
+    expect(cluster.width, closeTo(chips.width, 1.0));
+    expect(hpFill.width, greaterThan(140),
+        reason: 'bars should stretch past the old 140px stub');
+    expect(hpFill.width, closeTo(chips.width - 2, 2.0));
   });
 }

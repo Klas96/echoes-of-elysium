@@ -2841,20 +2841,18 @@ class GameHudState extends State<GameHud> {
                 key: ValueKey('hud-banner'),
                 child: ZoneBanner(),
               );
-              // Fixed-width capsule bars. Do not wrap in IntrinsicWidth or
-              // put Expanded inside the bar — that fails layout and the
-              // whole top HUD (HP/XP) disappears.
-              // Hard-pixel HP/XP track — square corners, opaque ink, 1px rim.
-              // Capsule BorderRadius looked soft next to 32×32 combat art.
-              // heightFactor: 1 is required — Align alone gives ColoredBox loose
-              // height, so the fill collapses to 0px (empty track after #194).
+              // HP/XP tracks stretch with the chip column (see barCluster).
+              // Do not put Expanded *inside* the bar — that fails layout.
+              // Hard-pixel track — square corners, opaque ink, 1px rim.
+              // heightFactor: 1 is required — loose height collapses ColoredBox
+              // fill to 0px (empty track after #194).
               Widget statusBar({
                 required double fill,
                 required Color color,
               }) {
                 final h = HudLayout.statusBarHeight;
                 return Container(
-                  width: 140,
+                  width: double.infinity,
                   height: h,
                   decoration: const BoxDecoration(
                     color: Color(0xFF050814),
@@ -2964,33 +2962,45 @@ class GameHudState extends State<GameHud> {
                 },
               );
 
+              // Wide: fixed cluster width (shared by bars + chips). Portrait:
+              // Expanded fills the space beside the tracker. Avoid IntrinsicWidth
+              // (Wrap/Row intrinsic passes blew up the HUD — see #194 notes).
+              final clusterW = HudLayout.statusClusterWidth(screen);
               final chips = Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: CreatureHud(compact: HudLayout.compactChips(box.maxWidth)),
+                child: CreatureHud(
+                  // Icon/wrap chips inside the cluster so the button row fits
+                  // the same width the bars stretch to.
+                  compact: true,
+                ),
               );
 
-              // Landscape: pops beside HP; chips under bars in the left
-              // column (shares height with a tall tracker). Portrait: chips
-              // go *below* health+tracker — nesting Wrap in the left column
-              // gave it infinite width, one long chip row, and squeezed the
-              // tracker until TRACKER overflowed at 360px.
-              final statusBlock = wide
-                  ? Column(
+              final barCluster = Column(
+                key: const ValueKey('hud-bar-cluster'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  healthBlock,
+                  chips,
+                ],
+              );
+
+              final statusCluster = wide
+                  ? Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [healthBlock, popsBlock],
-                        ),
-                        chips,
+                        SizedBox(width: clusterW, child: barCluster),
+                        popsBlock,
                       ],
                     )
                   : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
-                      children: [healthBlock, popsBlock],
+                      children: [
+                        barCluster,
+                        popsBlock,
+                      ],
                     );
 
               return Column(
@@ -2999,27 +3009,23 @@ class GameHudState extends State<GameHud> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    statusBlock,
+                    if (wide)
+                      statusCluster
+                    else
+                      Expanded(child: statusCluster),
                     const SizedBox(width: 12),
                     if (wide) ...[
                       Expanded(child: banner),
                       const SizedBox(width: 12),
                     ],
-                    Expanded(
-                      flex: wide ? 0 : 1,
-                      child: Align(
-                        alignment: Alignment.topRight,
-                        child: KeyedSubtree(
-                          key: const ValueKey('hud-tracker'),
-                          child: _MissionTracker(
-                            maxWidth: trackerWidth,
-                            maxJobs: maxJobs,
-                          ),
-                        ),
+                    KeyedSubtree(
+                      key: const ValueKey('hud-tracker'),
+                      child: _MissionTracker(
+                        maxWidth: trackerWidth,
+                        maxJobs: maxJobs,
                       ),
                     ),
                   ]),
-                  if (!wide) Align(alignment: Alignment.centerLeft, child: chips),
                   const Align(alignment: Alignment.centerLeft, child: WellRestedChip()),
                   const Align(alignment: Alignment.centerLeft, child: MealChip()),
                   const SizedBox(height: 8),
