@@ -4,7 +4,8 @@
 Recipe (locked prefs):
   1) Large intentional gen in tools/tilesets/gen_src/woods/prop_*_lit_gen.jpg
   2) NEAREST downscale / stamp bright glyphs onto the exact unlit tileset cell
-  3) Binary alpha · hard cyan/purple engraving ladder (no soft fringe)
+  3) Binary alpha · hard cyan/purple engraving ladder (no soft fringe,
+     no near-white text glow / aura around glyphs)
 
     python3 tools/build_friendship_stone_lit.py
 
@@ -122,17 +123,18 @@ def stamp_glyphs(unlit: Image.Image, gen: Image.Image, *, purple: bool) -> Image
             if not lit:
                 continue
             lum = (gr + gg + gb) / 3
+            # Skip near-white highlight tier — that reads as a blown-out text glow.
             if purple:
+                if lum > 200:
+                    continue
                 up[x, y] = (
-                    (255, 230, 255, 255)
-                    if lum > 200
-                    else ((232, 150, 255, 255) if lum > 140 else (200, 110, 245, 255))
+                    (232, 150, 255, 255) if lum > 140 else (200, 110, 245, 255)
                 )
             else:
+                if lum > 210:
+                    continue
                 up[x, y] = (
-                    (245, 255, 255, 255)
-                    if lum > 210
-                    else ((150, 240, 255, 255) if lum > 160 else (80, 200, 236, 255))
+                    (150, 240, 255, 255) if lum > 160 else (80, 200, 236, 255)
                 )
     return binary_alpha(out)
 
@@ -161,9 +163,10 @@ def light_stone_grooves(base: Image.Image) -> Image.Image:
             if lighter or (tealish and 12 <= x <= 19):
                 marks.append((x, y, lum))
     for x, y, lum in marks:
+        # Skip former near-white tier (lum < 105) — that was the glyph glow/aura.
         if lum < 105:
-            px[x, y] = (240, 255, 255, 255)
-        elif lum < 125:
+            continue
+        if lum < 125:
             px[x, y] = (140, 236, 255, 255)
         else:
             px[x, y] = (72, 200, 236, 255)
@@ -197,9 +200,10 @@ def light_mono_crystal(base: Image.Image) -> Image.Image:
             elif purple:
                 marks.append((x, y, (r + g + b) / 3))
     for x, y, lum in marks:
+        # Skip former near-white bloom (lum < 80); keep purple engraving ladder.
         if lum < 80:
-            px[x, y] = (255, 230, 255, 255)
-        elif lum < 120:
+            continue
+        if lum < 120:
             px[x, y] = (232, 150, 255, 255)
         else:
             px[x, y] = (200, 110, 245, 255)
