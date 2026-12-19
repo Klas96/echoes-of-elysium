@@ -33,10 +33,15 @@ class HudLayout {
       ? const EdgeInsets.symmetric(horizontal: 8, vertical: 4)
       : const EdgeInsets.symmetric(horizontal: 12, vertical: 7);
 
-  /// HP / XP bar thickness (bars use a fixed width in GameHud).
+  /// HP / XP bar thickness (bar *width* matches the CreatureHud chip row).
   static double get statusBarHeight => isTouch ? 8.0 : 10.0;
   static double get statusLabelFont => isTouch ? 10.0 : 12.0;
   static double get statusMetaFont => isTouch ? 9.0 : 11.0;
+
+  /// Wide-layout width for the HP/XP + chip cluster (portrait uses Expanded).
+  /// Longer than the old 140px stub; leaves room for banner + tracker.
+  static double statusClusterWidth(Size screen) =>
+      min(280.0, max(200.0, screen.width * 0.30));
 
   /// Narrow (portrait phone).
   static bool narrow(Size screen) => screen.width < 600;
