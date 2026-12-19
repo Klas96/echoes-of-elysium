@@ -18,13 +18,14 @@ void main() {
     Quests.revision.value = 0;
   });
 
-  test('catalog is six character-driven jobs with givers', () {
-    expect(Quests.catalog, hasLength(6));
+  test('catalog is character-driven jobs with givers', () {
+    expect(Quests.catalog, hasLength(7));
     expect(
       Quests.catalog.map((q) => q.id).toSet(),
       {
         'drone_nest',
         'moonflower_draft',
+        'friendship_ring',
         'city_east_nest',
         'city_west_cache',
         'ruins_shrine_waymarker',
@@ -32,10 +33,13 @@ void main() {
       },
     );
     expect(Quests.def('drone_nest')!.giver, 'asha');
+    expect(Quests.def('friendship_ring')!.giver, 'asha');
+    expect(Quests.def('friendship_ring')!.gearId, 'kinship_charm');
     expect(Quests.def('moonflower_draft')!.giver, 'dao');
     expect(Quests.def('city_east_nest')!.giver, 'mira');
     expect(Quests.def('city_west_cache')!.giver, 'echo7');
     expect(Quests.jobsForGiver('archivist'), hasLength(2));
+    expect(Quests.jobsForGiver('asha'), hasLength(2));
   });
 
   test('accept → complete → turnIn is idempotent', () {
@@ -133,11 +137,14 @@ void main() {
 
   test('dialogueChoicesFor offers accept then turn-in at the giver', () {
     final accept = Quests.dialogueChoicesFor('asha');
-    expect(accept, hasLength(1));
-    expect(accept.single.acceptQuest, 'drone_nest');
-    expect(accept.single.turnInQuest, isNull);
+    expect(accept.map((c) => c.acceptQuest).toSet(), {
+      'drone_nest',
+      'friendship_ring',
+    });
+    expect(accept.every((c) => c.turnInQuest == null), isTrue);
 
     Quests.accept('drone_nest');
+    Quests.accept('friendship_ring');
     expect(Quests.dialogueChoicesFor('asha'), isEmpty);
 
     Quests.complete('drone_nest');
@@ -145,5 +152,58 @@ void main() {
     expect(turnIn, hasLength(1));
     expect(turnIn.single.turnInQuest, 'drone_nest');
     expect(turnIn.single.acceptQuest, isNull);
+  });
+
+  test('friendship ring auto-settles when all six creatures are friends', () {
+    expect(Quests.status('friendship_ring'), QuestStatus.available);
+    expect(Quests.onCreatureBefriended(celebrate: false), isFalse);
+
+    Quests.accept('friendship_ring');
+    expect(Quests.status('friendship_ring'), QuestStatus.accepted);
+    expect(Quests.objectiveHint, contains('0/6'));
+
+    Bonds.befriend('glowmoth');
+    Quests.onCreatureBefriended(celebrate: false);
+    expect(Quests.status('friendship_ring'), QuestStatus.accepted);
+    expect(Quests.objectiveHint, contains('1/6'));
+
+    for (final id in [
+      'vinefox',
+      'stoneturtle',
+      'puffcap',
+      'brookling',
+      'hushdeer',
+    ]) {
+      Bonds.befriend(id);
+    }
+    final beforeGlimmer = Bonds.glimmer;
+    final beforeXp = Progression.xp;
+    final beforeLevel = Progression.level;
+    expect(Quests.onCreatureBefriended(celebrate: false), isTrue);
+    expect(Quests.status('friendship_ring'), QuestStatus.turnedIn);
+    expect(Quests.onCreatureBefriended(celebrate: false), isFalse);
+    expect(Bonds.glimmer, beforeGlimmer + 30);
+    expect(Progression.inventory, contains('kinship_charm'));
+    expect(Adventure.hasClue('friendship_ring'), isTrue);
+    expect(
+      Progression.xp > beforeXp || Progression.level > beforeLevel,
+      isTrue,
+    );
+  });
+
+  test('friendship ring rewards even if the job was never accepted', () {
+    for (final id in [
+      'glowmoth',
+      'vinefox',
+      'stoneturtle',
+      'puffcap',
+      'brookling',
+      'hushdeer',
+    ]) {
+      Bonds.befriend(id);
+    }
+    expect(Quests.onCreatureBefriended(celebrate: false), isTrue);
+    expect(Quests.status('friendship_ring'), QuestStatus.turnedIn);
+    expect(Progression.inventory, contains('kinship_charm'));
   });
 }

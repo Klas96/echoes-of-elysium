@@ -262,6 +262,13 @@ class Adventure {
       where: 'Woods · Asha',
     ),
     ClueDef(
+      id: 'friendship_ring',
+      title: 'Circle of Friends',
+      body:
+          'Six standing stones and a central monolith at the woods crossroads. When every woods creature is a friend, the ring wakes and leaves a kinship charm — an Aetherian thank-you the forest still knows how to give.',
+      where: 'Woods · crossroads ring',
+    ),
+    ClueDef(
       id: 'override_key',
       title: 'Override Key Taken',
       body:

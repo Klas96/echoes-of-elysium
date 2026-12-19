@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
 import '../creatures/bonds.dart';
+import '../creatures/creature_species.dart';
+import '../creatures/interaction.dart';
 import 'adventure.dart';
 import 'game_state.dart';
 import 'progression.dart';
@@ -108,6 +111,19 @@ class Quests {
       giverLabel: 'Dao',
       requiresItem: 'moonflower_bloom',
     ),
+    QuestDef(
+      id: 'friendship_ring',
+      title: 'Circle of Friends',
+      blurb:
+          'Asha says the standing stones at the woods crossroads light for every creature Kaela befriends. Wake all six — the monolith remembers.',
+      hint: 'Woods · crossroads ~27,20 · befriend all six woods creatures.',
+      region: 'woods',
+      glimmer: 30,
+      gearId: 'kinship_charm',
+      clueId: 'friendship_ring',
+      giver: 'asha',
+      giverLabel: 'Asha',
+    ),
     // --- City ---
     QuestDef(
       id: 'city_east_nest',
@@ -207,13 +223,19 @@ class Quests {
     for (final q in jobsForGiver(giver)) {
       final s = status(q.id);
       if (s == QuestStatus.available) {
+        final acceptReplies = q.id == 'friendship_ring'
+            ? <String>[
+                'Good. The standing stones at the crossroads light for every woods friend you make.',
+                'Wake all six — the monolith remembers. The circle will settle with you when it sings.',
+              ]
+            : <String>[
+                'Good. ${q.hint}',
+                'When it\'s done, come find me again.',
+              ];
         out.add(DialogueChoice(
           label: 'ACCEPT · ${q.title.toUpperCase()}',
           acceptQuest: q.id,
-          replyLines: [
-            'Good. ${q.hint}',
-            'When it\'s done, come find me again.',
-          ],
+          replyLines: acceptReplies,
         ));
       } else if (s == QuestStatus.done) {
         final blocked =
@@ -226,12 +248,18 @@ class Quests {
             ],
           ));
         } else {
+          final turnInReplies = q.id == 'friendship_ring'
+              ? <String>[
+                  'You woke the ring. Take the kinship charm — ${q.glimmer} glimmer rides with it.',
+                  'The woods are listening. Keep that bead close.',
+                ]
+              : <String>[
+                  'That\'s what I needed. ${q.glimmer} glimmer — thank you.',
+                ];
           out.add(DialogueChoice(
             label: 'TURN IN · ${q.title.toUpperCase()}',
             turnInQuest: q.id,
-            replyLines: [
-              'That\'s what I needed. ${q.glimmer} glimmer — thank you.',
-            ],
+            replyLines: turnInReplies,
           ));
         }
       }
@@ -276,6 +304,9 @@ class Quests {
     for (final q in catalog) {
       final s = status(q.id);
       if (s == QuestStatus.accepted) {
+        if (q.id == 'friendship_ring') {
+          return 'Job: ${q.title} (${Bonds.befriendedCount}/${Bonds.total}) — ${q.hint}';
+        }
         final t = q.killTarget;
         final progress = t > 0 ? ' (${kills(q.id)}/$t)' : '';
         return 'Job: ${q.title}$progress — ${q.hint}';
@@ -305,12 +336,46 @@ class Quests {
     if (q == null) return;
     if (!_d.flag(_accepted(id))) return;
     if (_d.flag(_done(id)) || _d.flag(_turnedIn(id))) return;
+    if (q.id == 'friendship_ring' && Bonds.befriendedCount >= creatureOrder.length) {
+      complete(id);
+      return;
+    }
     if (q.killTarget > 0 && kills(id) >= q.killTarget) {
       complete(id);
       return;
     }
     final ex = q.examineId;
     if (ex != null && _d.flag(_examinedFlag(ex))) complete(id);
+  }
+
+  /// Woods friendship ring: when all six creatures are befriended, settle the
+  /// Circle of Friends job (auto-accept + turn-in) so the reward is immediate.
+  ///
+  /// Returns true the first time rewards are granted.
+  static bool onCreatureBefriended({bool celebrate = true}) {
+    const id = 'friendship_ring';
+    if (Bonds.befriendedCount < creatureOrder.length) {
+      if (status(id) == QuestStatus.accepted) _bump();
+      return false;
+    }
+    if (status(id) == QuestStatus.turnedIn) return false;
+
+    if (!_d.flag(_accepted(id))) _d.setFlag(_accepted(id));
+    if (!_d.flag(_done(id))) _d.setFlag(_done(id));
+    final rewarded = turnIn(id);
+    if (rewarded) {
+      Progression.grantXp(40, reason: 'The woods remember every friend.', float: celebrate);
+      if (celebrate) {
+        final gear = Progression.catalog['kinship_charm']?.name ?? 'Kinship Charm';
+        GameToast.show(
+          'FRIENDSHIP RING COMPLETE',
+          body: '$gear · +${def(id)!.glimmer} glimmer · Crossroads circle lit',
+          color: const Color(0xFFE8D0FF),
+          seconds: 4.8,
+        );
+      }
+    }
+    return rewarded;
   }
 
   static bool complete(String id) {

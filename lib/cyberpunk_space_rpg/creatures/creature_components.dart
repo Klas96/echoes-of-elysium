@@ -9,6 +9,7 @@ import '../components/lamp_light.dart';
 import '../components/sentinel_drone.dart';
 import '../components/soft_aura.dart';
 import '../components/uec_drone.dart';
+import '../game/quests.dart';
 import 'bonds.dart';
 import 'creature_species.dart';
 import 'day_cycle.dart';
@@ -256,16 +257,21 @@ class WildCreature extends CreatureBody with Interactable {
     netted = false;
     _still.out = true;
     Bonds.befriend(species.id);
+    // Sixth friend settles Circle of Friends (Kinship Charm + glimmer + lore).
+    final ringReward = Quests.onCreatureBefriended();
     _happyFor = 2.4;
     _target = null;
     SfxManager().playChime();
     final ab = species.ability;
-    GameToast.show(
-      'BEFRIENDED · ${species.name}',
-      body: ab != null ? ab.label : 'Journal updated',
-      portrait: species.portraitAsset(''),
-      seconds: 3.2,
-    );
+    // Ring completion shows its own toast; skip the short befriend chip.
+    if (!ringReward) {
+      GameToast.show(
+        'BEFRIENDED · ${species.name}',
+        body: ab != null ? ab.label : 'Journal updated',
+        portrait: species.portraitAsset(''),
+        seconds: 3.2,
+      );
+    }
   }
 
   @override

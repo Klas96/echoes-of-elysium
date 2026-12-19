@@ -1,6 +1,19 @@
 # Friendship stone ring (crossroads)
 
-At the Whispering Woods crossroads (~tile **27,20**) a hexagon of **six standing stones** surrounds a **central monolith**. Each satellite stone wakes with a soft aura when Kaela befriends its woods creature; the monolith lights when all six are friends.
+At the Whispering Woods crossroads (~tile **27,20**) a hexagon of **six standing stones** surrounds a **central monolith**. Each satellite stone wakes with a hard-pixel lit engraving when Kaela befriends its woods creature; the monolith lights when all six are friends.
+
+## Quest reward (EOE-120)
+
+Completing the ring settles Asha’s woods job **Circle of Friends** (`friendship_ring`):
+
+| Grant | Detail |
+|-------|--------|
+| **Kinship Charm** | Relic gear (`kinship_charm`) — +18 HP, +3 DMG, slightly faster fire |
+| **Glimmer** | +30 |
+| **XP** | +40 |
+| **Lore** | Journal clue `friendship_ring` — Circle of Friends |
+
+Rewards auto-turn-in on the sixth befriend (toast **FRIENDSHIP RING COMPLETE**). Accept the job from Asha anytime for HUD progress `n/6`. The lit monolith is interactable (**TOUCH** / **READ THE RING**). Journal Creatures header shows **ring complete**; Asha acknowledges after turn-in.
 
 ## Mapping (stone → animal)
 
@@ -27,4 +40,4 @@ Props come from the woods tileset (`standing_stone`, `monolith`). Gameplay objec
 
 ## Runtime
 
-`FriendshipStone` / `FriendshipMonolith` listen to `Bonds.revision` and, when lit, draw the lit sheet **above** the `dynamicAbove` prop (`getComponentPriority`).
+`FriendshipStone` / `FriendshipMonolith` listen to `Bonds.revision` and, when lit, draw the lit sheet **above** the `dynamicAbove` prop (`getComponentPriority`). `Quests.onCreatureBefriended()` runs from the befriend interact path (and again if the monolith is on-screen when the sixth friend lands).
