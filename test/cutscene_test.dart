@@ -59,20 +59,20 @@ void main() {
       final s = _asset('awakening');
       expect(s.id, 'awakening');
       expect(s.size, const Size(1280, 720));
-      // Silent cold-open slot (video) + original 5 illustrated VO panels.
+      // VO panels 1–4, silent Nest video slot, then wreck finale + title.
       expect(s.panels, hasLength(6));
       expect(s.panels.first.image, 'assets/cutscenes/awakening/awakening_p1.webp');
-      expect(s.panels.first.lines, isEmpty);
-      expect(s.panels[1].image, 'assets/cutscenes/awakening/awakening_p1.webp');
-      expect(s.panels[1].from, const PanKey(1.0, 0.5, 0.5));
-      expect(s.panels[1].to, const PanKey(1.08, 0.45, 0.5));
-      expect(s.panels[1].lines.single.text, startsWith('Elysium Colony'));
-      expect(s.panels[2].lines.single.text, startsWith('Kaela Osei'));
+      expect(s.panels.first.from, const PanKey(1.0, 0.5, 0.5));
+      expect(s.panels.first.to, const PanKey(1.08, 0.45, 0.5));
+      expect(s.panels.first.lines.single.text, startsWith('Elysium Colony'));
+      expect(s.panels[1].lines.single.text, startsWith('Kaela Osei'));
+      expect(s.panels[3].lines.single.text, startsWith('Gaia?'));
+      expect(s.panels[4].lines, isEmpty); // silent videoBeat slot
       expect(s.speaker('N').narrator, isTrue);
       expect(s.speaker('GAIA').name, 'GAIA');
       expect(s.speaker('GAIA').color, const Color(0xFF00FF88));
 
-      final fx = s.panels[3].effects.single;
+      final fx = s.panels[2].effects.single;
       expect(fx.type, 'brighten');
       expect(fx.color, const Color(0xFF00FF88));
       expect(fx.duration, 1.5);
@@ -89,7 +89,7 @@ void main() {
         expect(File(p.image).existsSync(), isTrue, reason: p.image);
       }
 
-      // EOE-130: cold-open Nest MP4, then illustrated panels keep text+VO.
+      // Nest MP4 between second-to-last VO beat and wreck finale.
       final beat = s.videoBeat!;
       expect(beat.asset, 'assets/cutscenes/awakening/opening_nest.mp4');
       expect(beat.webAsset, 'assets/cutscenes/awakening/opening_nest_web.mp4');
@@ -97,10 +97,10 @@ void main() {
       expect(File(beat.webAsset!).existsSync(), isTrue);
       expect(beat.assetForPlatform(forWeb: false), beat.asset);
       expect(beat.assetForPlatform(forWeb: true), beat.webAsset);
-      expect(beat.replaceFrom, 0);
-      expect(beat.replaceTo, 1);
-      expect(s.slice(1, 6).panels, hasLength(5));
-      expect(s.slice(1, 6).panels.first.lines, isNotEmpty);
+      expect(beat.replaceFrom, 4);
+      expect(beat.replaceTo, 5);
+      expect(s.slice(0, 4).panels, hasLength(4));
+      expect(s.slice(5, 6).panels.single.lines, isNotEmpty);
     });
 
     test('coalition.json parses, including the glow pulse shorthand', () {
@@ -306,16 +306,15 @@ void main() {
 
     test('taps reveal, then advance; skip fades out', () {
       final p = CutscenePlayback(_asset('awakening'));
-      // Panel 0 is the silent video slot (~0.5s); then first VO line (delay 0.5).
-      run(p, 1.2);
-      expect(p.panelIndex, 1);
+      run(p, 0.6); // first VO line has started typing
+      expect(p.panelIndex, 0);
       expect(p.currentLine, isNotNull);
       expect(p.lineComplete, isFalse);
       p.advance();
       expect(p.lineComplete, isTrue);
       p.advance();
-      expect(p.panelIndex, 2);
-      expect(p.previousIndex, 1); // crossfading
+      expect(p.panelIndex, 1);
+      expect(p.previousIndex, 0); // crossfading
       run(p, 1);
       expect(p.previousIndex, isNull);
 
@@ -329,7 +328,7 @@ void main() {
 
     test('a long line stretches the panel instead of being cut off', () {
       final s = _asset('awakening');
-      final long = s.panels[2]; // Kaela Osei VO panel
+      final long = s.panels[1]; // Kaela Osei VO panel
       expect(CutscenePlayback.runtime(long), greaterThan(long.duration));
     });
   });
@@ -346,8 +345,8 @@ void main() {
         await tester.pumpWidget(MaterialApp(
             home: Scaffold(body: CutscenePlayer(playback: playback, onFinished: () {}))));
         await tester.pump();
-        // VO panels are 1..5 (0 is silent video slot); title card on last.
-        for (final (panel, title) in const [(1, false), (2, false), (5, true)]) {
+        // VO panels 0..3, silent slot 4, wreck finale + title on 5.
+        for (final (panel, title) in const [(0, false), (1, false), (5, true)]) {
           playback.jumpTo(panel, title: title);
           await tester.pump();
           expect(tester.takeException(), isNull);
@@ -480,10 +479,7 @@ void main() {
         ),
       ));
       await tester.pump();
-      // forceWebpFallback + replaceFrom == 0 → silent panel 1 as WebP, no MP4.
-      for (var i = 0; i < 20 && find.byType(CutscenePlayer).evaluate().isEmpty; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
+      // forceWebpFallback + replaceFrom > 0 → pre stills first, never mounts MP4.
       expect(find.byType(VideoCutscenePlayer), findsNothing);
       expect(find.byType(CutscenePlayer), findsOneWidget);
       expect(finished, isFalse);
