@@ -36,7 +36,7 @@ Props come from the woods tileset (`standing_stone`, `monolith`). Gameplay objec
 - **Unlit:** woods tileset `standing_stone` / `monolith` (dark recessed engravings).
 - **Lit:** hard-pixel sprite swap — bright cyan engraving ladder on satellites, bright purple crystal on the monolith. No soft glow overlay.
 - Assets: `assets/images/obstacles/standing_stone_lit.png` (32×32), `monolith_lit.png` (32×64). Rebuild: `python3 tools/build_friendship_stone_lit.py` (gen jpg → NN stamp onto unlit cell).
-- Readable from distance: hot white/cyan (or purple) cores with 1px hard rim, same silhouette as the map prop.
+- Readable from distance: hard cyan (or purple) engraving cores — no near-white text glow/aura — same silhouette as the map prop.
 
 ## Runtime
 
