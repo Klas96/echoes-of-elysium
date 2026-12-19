@@ -2843,24 +2843,25 @@ class GameHudState extends State<GameHud> {
               // Fixed-width capsule bars. Do not wrap in IntrinsicWidth or
               // put Expanded inside the bar — that fails layout and the
               // whole top HUD (HP/XP) disappears.
+              // Hard-pixel HP/XP track — square corners, opaque ink, 1px rim.
+              // Capsule BorderRadius looked soft next to 32×32 combat art.
               Widget statusBar({
                 required double fill,
                 required Color color,
               }) {
                 final h = HudLayout.statusBarHeight;
-                final r = h / 2;
                 return Container(
                   width: 140,
                   height: h,
-                  decoration: BoxDecoration(
-                    color: Colors.black54,
-                    border: Border.all(color: Colors.white12),
-                    borderRadius: BorderRadius.circular(r),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF050814),
+                    border: Border.fromBorderSide(
+                      BorderSide(color: Color(0xFF1A2030), width: 1),
+                    ),
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(r),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
                     child: FractionallySizedBox(
-                      alignment: Alignment.centerLeft,
                       widthFactor: fill.clamp(0, 1),
                       child: ColoredBox(color: color),
                     ),

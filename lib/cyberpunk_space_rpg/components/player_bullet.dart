@@ -2,10 +2,10 @@ import 'dart:math';
 
 import 'package:bonfire/bonfire.dart';
 import 'package:bonfire/util/collision_game_component.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'drone_spawn.dart';
+import 'pixel_combat_draw.dart';
 import 'sentinel_drone.dart';
 import 'uec_drone.dart';
 import '../game/progression.dart';
@@ -140,73 +140,32 @@ class PlayerBullet extends GameComponent {
 
   @override
   void render(Canvas canvas) {
-    final fade = (1.0 - (_traveled / _maxDistance) * 0.4).clamp(0.0, 1.0);
     final cx = size.x / 2;
     final cy = size.y / 2;
     final pulse = kind == BulletKind.pulse;
-    // MaskFilter.blur is unreliable on Flutter web — solid shapes only there.
-    final glow = !kIsWeb;
+    final shell = Color(pulse ? 0xFF22CCBB : 0xFF00B8CC);
+    final core = Color(pulse ? 0xFFAAFFF8 : 0xFF66F0FF);
+    final rimCol = Color(pulse ? 0xFF66FFEE : 0xFF00E5FF);
 
     canvas.save();
     canvas.translate(cx, cy);
     canvas.rotate(_angle);
-    canvas.translate(-cx, -cy);
-
-    final glowPaint = Paint()
-      ..color = Color(pulse ? 0xFF66FFEE : 0xFF00E5FF)
-          .withValues(alpha: (pulse ? 0.5 : 0.38) * fade);
-    if (glow) {
-      glowPaint.maskFilter =
-          MaskFilter.blur(BlurStyle.normal, pulse ? 7 : 5);
-    }
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-            center: Offset(cx, cy),
-            width: size.x * (pulse ? 1.15 : 1.05),
-            height: pulse ? 14 : 10),
-        Radius.circular(pulse ? 7 : 5),
-      ),
-      glowPaint,
+    PixelCombatDraw.bolt(
+      canvas,
+      center: Offset.zero,
+      length: pulse ? 28 : 22,
+      thickness: pulse ? 6 : 4,
+      shell: shell,
+      core: core,
+      tip: const Color(0xFFFFFFFF),
     );
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-            center: Offset(cx, cy),
-            width: size.x * 0.88,
-            height: pulse ? 7 : 5.5),
-        Radius.circular(pulse ? 3.5 : 2.5),
-      ),
-      Paint()
-        ..color = Color(pulse ? 0xFFAAFFF8 : 0xFF66F0FF)
-            .withValues(alpha: 0.95 * fade),
+    // Outer shell rim so the bolt still reads at world zoom.
+    final halfL = (pulse ? 14.0 : 11.0);
+    final halfT = (pulse ? 3.0 : 2.0);
+    canvas.drawRect(
+      PixelCombatDraw.snapRect(-halfL, -halfT, halfL * 2, halfT * 2),
+      PixelCombatDraw.stroke(rimCol),
     );
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-            center: Offset(cx + 1, cy),
-            width: size.x * 0.62,
-            height: pulse ? 3.2 : 2.4),
-        Radius.circular(pulse ? 1.6 : 1.2),
-      ),
-      Paint()..color = Color.fromRGBO(255, 255, 255, fade),
-    );
-
-    final tipGlow = Paint()
-      ..color = const Color(0xFF00FFFF).withValues(alpha: 0.45 * fade);
-    if (glow) {
-      tipGlow.maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
-    }
-    canvas.drawCircle(Offset(size.x - 4, cy), pulse ? 4.2 : 3.2, tipGlow);
-    canvas.drawCircle(
-      Offset(size.x - 4, cy),
-      pulse ? 2.2 : 1.8,
-      Paint()..color = Color.fromRGBO(255, 255, 255, fade),
-    );
-
     canvas.restore();
   }
 }
