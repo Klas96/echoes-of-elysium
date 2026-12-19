@@ -110,6 +110,42 @@ class PixelCombatDraw {
     canvas.drawRect(tip, fill(color));
   }
 
+  /// Scout lunge corridor: hard dashed 1px ray + square tip (phone-fat tell).
+  ///
+  /// Draws [dashes] opaque segments along [from]→[to] so travel reads without
+  /// soft alpha. Tip block marks the surge end.
+  static void lungeCorridor(
+    Canvas canvas, {
+    required Offset from,
+    required Offset to,
+    required Color color,
+    int thickness = 2,
+    int dashes = 5,
+  }) {
+    final a = Offset(from.dx.roundToDouble(), from.dy.roundToDouble());
+    final b = Offset(to.dx.roundToDouble(), to.dy.roundToDouble());
+    final dx = b.dx - a.dx;
+    final dy = b.dy - a.dy;
+    final len2 = dx * dx + dy * dy;
+    if (len2 < 1) return;
+    final paint = stroke(color, width: thickness.toDouble());
+    final n = math.max(2, dashes);
+    for (var i = 0; i < n; i++) {
+      // On / off pairs along the ray — binary segments, no fade.
+      if (i.isOdd) continue;
+      final t0 = i / n;
+      final t1 = math.min(1.0, (i + 1) / n);
+      final p0 = Offset(a.dx + dx * t0, a.dy + dy * t0);
+      final p1 = Offset(a.dx + dx * t1, a.dy + dy * t1);
+      canvas.drawLine(
+        Offset(p0.dx.roundToDouble(), p0.dy.roundToDouble()),
+        Offset(p1.dx.roundToDouble(), p1.dy.roundToDouble()),
+        paint,
+      );
+    }
+    canvas.drawRect(snapRect(b.dx - 2, b.dy - 2, 4, 4), fill(color));
+  }
+
   /// Frontal shield arc: segmented 1px stroke + square end caps (phone-readable).
   ///
   /// [facingAngle] is radians (0 = +X). Arc spans `[facing - halfAngle, facing + halfAngle]`.

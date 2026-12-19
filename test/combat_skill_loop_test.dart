@@ -96,4 +96,73 @@ void main() {
       expect((to - ang).abs(), greaterThan(0.5));
     });
   });
+
+  group('scout gap-close lunge', () {
+    test('distance sits in the 40–70 design band', () {
+      expect(ScoutLunge.distance, greaterThanOrEqualTo(ScoutLunge.minDistance));
+      expect(ScoutLunge.distance, lessThanOrEqualTo(ScoutLunge.maxDistance));
+      expect(ScoutLunge.minDistance, 40);
+      expect(ScoutLunge.maxDistance, 70);
+    });
+
+    test('scout wind-up stays ≥ 0.28s for a phone dodge window', () {
+      expect(DroneKind.scout.strikeWindup, greaterThanOrEqualTo(0.28));
+      // Lunge travel is short — the dodge window is the telegraph, not the dash.
+      expect(ScoutLunge.duration, lessThan(DroneKind.scout.strikeWindup));
+    });
+
+    test('only scout applies; swarm/shield stay contact melee', () {
+      expect(ScoutLunge.appliesTo(DroneKind.scout), isTrue);
+      expect(ScoutLunge.appliesTo(DroneKind.swarm), isFalse);
+      expect(ScoutLunge.appliesTo(DroneKind.shield), isFalse);
+      expect(ScoutLunge.appliesTo(DroneKind.sniper), isFalse);
+    });
+
+    test('delta surges along wind-up aim at full distance', () {
+      final d = ScoutLunge.delta(Vector2(3, 4));
+      expect(d.length, closeTo(ScoutLunge.distance, 1e-6));
+      expect(d.x / d.y, closeTo(3 / 4, 1e-6));
+      expect(ScoutLunge.delta(Vector2.zero()).length2, 0);
+    });
+
+    test('steps over duration sum to the full surge', () {
+      final aim = Vector2(1, 0);
+      var travelled = 0.0;
+      var remaining = ScoutLunge.duration;
+      const dt = 1 / 60;
+      while (remaining > 0) {
+        final s = ScoutLunge.step(aim, dt, remaining: remaining);
+        travelled += s.length;
+        remaining = max(0, remaining - dt);
+      }
+      expect(travelled, closeTo(ScoutLunge.distance, 0.5));
+    });
+
+    test('hit cancel of wind-up does not start the dash', () {
+      // Wind-up interrupted (left > 0) → commit gate closed.
+      expect(
+        ScoutLunge.commitStartsLunge(
+          kind: DroneKind.scout,
+          windupLeftAfterTick: 0.1,
+        ),
+        isFalse,
+      );
+      // Wind-up completed → scout dash may start.
+      expect(
+        ScoutLunge.commitStartsLunge(
+          kind: DroneKind.scout,
+          windupLeftAfterTick: 0,
+        ),
+        isTrue,
+      );
+      // Other kinds never lunge even when wind-up ends.
+      expect(
+        ScoutLunge.commitStartsLunge(
+          kind: DroneKind.swarm,
+          windupLeftAfterTick: 0,
+        ),
+        isFalse,
+      );
+    });
+  });
 }

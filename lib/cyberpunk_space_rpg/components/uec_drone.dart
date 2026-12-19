@@ -117,6 +117,51 @@ class FrontalShield {
   }
 }
 
+/// Scout gap-close lunge — testable without Flame.
+///
+/// On strike commit the scout surges along the locked wind-up aim so mid-range
+/// backpedal during the telegraph still gets clipped. Swarm/shield stay melee
+/// contact only until a later pass.
+class ScoutLunge {
+  ScoutLunge._();
+
+  /// Surge distance (px) — mid of the 40–70 design band.
+  static const double distance = 55;
+
+  /// Design band (inclusive) for tests / tuning notes.
+  static const double minDistance = 40;
+  static const double maxDistance = 70;
+
+  /// Visible travel after commit (seconds). Short so phone deaths stay fair;
+  /// the real dodge window is the ≥0.28s wind-up.
+  static const double duration = 0.12;
+
+  /// Only scouts gap-close; swarm/shield keep contact melee for now.
+  static bool appliesTo(DroneKind kind) => kind == DroneKind.scout;
+
+  /// Displacement along [aim] for one full lunge (zero if aim is degenerate).
+  static Vector2 delta(Vector2 aim, {double px = distance}) {
+    if (aim.length2 < 1e-8 || px <= 0) return Vector2.zero();
+    return aim.normalized() * px;
+  }
+
+  /// Per-frame step while [remaining] of [total] duration is left.
+  static Vector2 step(Vector2 aim, double dt,
+      {required double remaining, double total = duration, double px = distance}) {
+    if (total <= 0 || remaining <= 0 || dt <= 0) return Vector2.zero();
+    final slice = min(dt, remaining) / total;
+    return delta(aim, px: px * slice);
+  }
+
+  /// Hit-cancel during wind-up never starts a dash: commit only when wind-up
+  /// reaches zero with [appliesTo] kind. Pure gate for tests.
+  static bool commitStartsLunge({
+    required DroneKind kind,
+    required double windupLeftAfterTick,
+  }) =>
+      appliesTo(kind) && windupLeftAfterTick <= 0;
+}
+
 /// Enemy levels: kind danger + map tier (woods soft → core hard).
 class EnemyLevels {
   EnemyLevels._();
@@ -290,12 +335,17 @@ class UECDrone extends GameDecoration {
   double _windupLeft = 0;
   /// Aim vector while winding (updated toward the player).
   Vector2 _windupAim = Vector2.zero();
+  /// Scout lunge: seconds of surge travel left after wind-up commits.
+  double _lungeLeft = 0;
+  /// Locked aim for the scout surge (unit-ish; length ignored by [ScoutLunge]).
+  Vector2 _lungeAim = Vector2.zero();
   /// Shield facing angle (radians, 0 = +X). Tracks Kaela with turn-rate lag.
   double _shieldFacing = 0;
   bool get isDead => _health <= 0;
   int get maxHealth => _maxHp;
   bool get isHushed => _hushed > 0;
   bool get isWindingUp => _windupLeft > 0;
+  bool get isLunging => _lungeLeft > 0;
   double get _speedMult => _slowT > 0 ? _slowFactor : 1.0;
   /// Current frontal-shield facing (unit vector). Exposed for tests / debug.
   Vector2 get shieldFacingDir =>
@@ -414,8 +464,8 @@ class UECDrone extends GameDecoration {
     _shieldRegen = 0;
     _shieldRegenAcc = 0;
     _hitFlash = max(_hitFlash, 0.12);
-    // Interrupt wind-up so Phase/dodge read as cancelling the strike.
-    _windupLeft = 0;
+    // Interrupt wind-up + scout lunge so Phase/hit cancel clears the dash.
+    _clearStrikeTelegraph();
     if (knockbackDir != null) {
       _applyKnockback(knockbackDir, scale: knockbackScale);
     }
@@ -571,22 +621,30 @@ class UECDrone extends GameDecoration {
 
     if (isHushed) {
       _state = _DroneState.patrol;
-      _windupLeft = 0;
+      _clearStrikeTelegraph();
       if (_knockback.length < 50) _act(dt, toPlayer, dist);
     } else {
       _updateState(dist);
       // Strong shove briefly overrides chase so hits read clearly.
-      if (_knockback.length < 50) {
+      // Scout lunge owns movement until the surge finishes.
+      if (_knockback.length < 50 && !isLunging) {
         _act(dt, toPlayer, dist);
       }
     }
     _tickShieldFacing(dt, toPlayer);
     _tickWindup(dt, toPlayer);
+    _tickLunge(dt);
     if (_knockback.length2 > 0.25) {
       _move(_knockback * dt);
       _knockback.scale(exp(-14 * dt));
       if (_knockback.length2 < 4) _knockback.setZero();
     }
+  }
+
+  void _clearStrikeTelegraph() {
+    _windupLeft = 0;
+    _lungeLeft = 0;
+    _lungeAim.setZero();
   }
 
   void _updateState(double dist) {
@@ -642,17 +700,23 @@ class UECDrone extends GameDecoration {
       case _DroneState.attack:
         if (kind == DroneKind.sniper) {
           // Hold position; telegraph then fire.
-          if (_attackTimer <= 0 && !isWindingUp) _beginStrike(toPlayer);
+          if (_attackTimer <= 0 && !isWindingUp && !isLunging) {
+            _beginStrike(toPlayer);
+          }
         } else {
           // Keep closing during cooldown — standing still at attackRadius looks
-          // like the AI stalled mid-charge. Freeze while winding so the tell reads.
+          // like the AI stalled mid-charge. Freeze while winding / lunging so
+          // the tell and surge read clearly.
           const strikeRange = 20.0;
           if (!isWindingUp &&
+              !isLunging &&
               dist > strikeRange &&
               toPlayer.length > 1) {
             _move(toPlayer.normalized() * _stats.speed * _speedMult * dt);
           }
-          if (_attackTimer <= 0 && !isWindingUp) _beginStrike(toPlayer);
+          if (_attackTimer <= 0 && !isWindingUp && !isLunging) {
+            _beginStrike(toPlayer);
+          }
         }
     }
   }
@@ -665,10 +729,22 @@ class UECDrone extends GameDecoration {
 
   void _tickWindup(double dt, Vector2 toPlayer) {
     if (_windupLeft <= 0) return;
-    if (toPlayer.length > 1) _windupAim = toPlayer.clone();
+    // Scout locks aim at wind-up start so Phase sideways beats the corridor.
+    // Other kinds keep tracking Kaela through the telegraph.
+    if (kind != DroneKind.scout && toPlayer.length > 1) {
+      _windupAim = toPlayer.clone();
+    }
     _windupLeft = max(0, _windupLeft - dt);
     if (_windupLeft > 0) return;
     _commitStrike(_windupAim);
+  }
+
+  void _tickLunge(double dt) {
+    if (_lungeLeft <= 0) return;
+    final step = ScoutLunge.step(_lungeAim, dt, remaining: _lungeLeft);
+    if (step.length2 > 0) _move(step);
+    _lungeLeft = max(0, _lungeLeft - dt);
+    if (_lungeLeft <= 0) _lungeAim.setZero();
   }
 
   void _commitStrike(Vector2 toPlayer) {
@@ -682,6 +758,12 @@ class UECDrone extends GameDecoration {
       gameRef.add(EnemyBullet(origin, toPlayer, damage: _damage));
       _attackTimer = _stats.attackCooldown;
       return;
+    }
+    // Scout: surge along locked aim, then land the melee hit.
+    if (ScoutLunge.commitStartsLunge(kind: kind, windupLeftAfterTick: 0) &&
+        toPlayer.length2 >= 1e-8) {
+      _lungeAim = toPlayer.clone();
+      _lungeLeft = ScoutLunge.duration;
     }
     CustomPlayer.applyDamage(_damage);
     _attackTimer = _stats.attackCooldown;
@@ -698,11 +780,13 @@ class UECDrone extends GameDecoration {
         ? const Color(0xFF88CC88)
         : (aggro ? _stats.aggroColor : _stats.idleColor);
 
-    if (isWindingUp) _paintTelegraph(canvas, Offset(cx, cy), r, col);
+    if (isWindingUp || isLunging) {
+      _paintTelegraph(canvas, Offset(cx, cy), r, col);
+    }
 
     // Kind-coloured aura (soft green while HUSHed) — radial glow, no blur.
     final auraR = r + (kind == DroneKind.shield && _shield > 0 ? 14 : 11);
-    final windBoost = isWindingUp ? 0.18 : 0.0;
+    final windBoost = (isWindingUp || isLunging) ? 0.18 : 0.0;
     paintSoftAura(
       canvas,
       Offset(cx, cy),
@@ -824,8 +908,9 @@ class UECDrone extends GameDecoration {
   }
 
   void _paintTelegraph(Canvas canvas, Offset center, double r, Color col) {
-    final progress =
-        (1.0 - (_windupLeft / kind.strikeWindup)).clamp(0.0, 1.0);
+    final progress = isLunging
+        ? 1.0
+        : (1.0 - (_windupLeft / kind.strikeWindup)).clamp(0.0, 1.0);
     if (kind == DroneKind.sniper) {
       // Aim laser toward the player — hard 1px beam + square tip.
       final aim = _windupAim;
@@ -846,15 +931,35 @@ class UECDrone extends GameDecoration {
       );
       return;
     }
+    // Scout: fat dashed corridor along locked aim + expanding hazard disc.
+    if (kind == DroneKind.scout) {
+      final aim = isLunging ? _lungeAim : _windupAim;
+      if (aim.length2 >= 1) {
+        final dir = aim.normalized();
+        final end = Offset(
+          center.dx + dir.x * ScoutLunge.distance,
+          center.dy + dir.y * ScoutLunge.distance,
+        );
+        PixelCombatDraw.lungeCorridor(
+          canvas,
+          from: center,
+          to: end,
+          color: col,
+          thickness: progress > 0.4 ? 2 : 1,
+        );
+      }
+    }
     // Melee: expanding hazard ring (hard stroke, no soft fill wash).
+    // Scout tele thickens late so the surge window stays phone-readable.
     final teleR = (r + 6 + progress * 10).roundToDouble();
+    final ringW = (kind == DroneKind.scout && progress > 0.45) ? 2.0 : 1.0;
     _telePaint
       ..color = col
-      ..strokeWidth = 1;
+      ..strokeWidth = ringW;
     canvas.drawCircle(center, teleR, _telePaint);
     // Cardinal ticks so the tell reads as pixel FX.
     _teleFill.color = col;
-    const t = 2.0;
+    final t = kind == DroneKind.scout ? 3.0 : 2.0;
     canvas.drawRect(
       PixelCombatDraw.snapRect(center.dx - t / 2, center.dy - teleR, t, t),
       _teleFill,
