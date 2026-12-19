@@ -174,6 +174,14 @@ void main() {
         final sheet = JogSheet.fromImages(walk, jog);
         final runs = sheet.runs;
         expect(runs, hasLength(4));
+        expect(JogSheet.jogStepWeights, hasLength(JogSheet.frames));
+        expect(
+          JogSheet.jogStepWeights.fold<double>(0, (a, b) => a + b),
+          closeTo(JogSheet.frames.toDouble(), 1e-9),
+        );
+        final base = JogSheet.baseSteps;
+        expect(base.fold<double>(0, (a, b) => a + b),
+            closeTo(JogSheet.cycleDuration, 1e-9));
         for (var row = 0; row < 4; row++) {
           final a = runs[row];
           expect(a.frames, hasLength(JogSheet.frames));
@@ -181,21 +189,29 @@ void main() {
             final s = a.frames[col].sprite;
             expect(identical(s.image, jog), isTrue);
             expect(s.srcPosition, Vector2(col * 32.0, row * 32.0));
+            // Weighted holds: contact longer than push-off.
+            expect(a.frames[col].stepTime, closeTo(base[col], 1e-9));
           }
         }
         expect(sheet.stepTime, closeTo(JogSheet.jogStep, 1e-9));
-        // Moss noodles (+15 %) -> faster cadence; slower ground speed -> slower.
-        sheet.setSpeed(JogSheet.baseSpeed * 1.15);
+        expect(sheet.footstepInterval, closeTo(JogSheet.cycleDuration / 2, 1e-9));
+        // Moss noodles (+15 %) -> faster cadence; large dt settles in one call.
+        sheet.setSpeed(JogSheet.baseSpeed * 1.15, 1.0);
         expect(sheet.stepTime, closeTo(JogSheet.jogStep / 1.15, 1e-6));
+        expect(sheet.footstepInterval, closeTo(JogSheet.cycleDuration / 2 / 1.15, 1e-6));
         for (final a in runs) {
-          for (final f in a.frames) {
-            expect(f.stepTime, closeTo(JogSheet.jogStep / 1.15, 1e-6));
+          for (var i = 0; i < a.frames.length; i++) {
+            expect(a.frames[i].stepTime, closeTo(base[i] / 1.15, 1e-6));
           }
         }
         sheet.setSpeed(0); // standing still keeps the last pace
         expect(sheet.stepTime, closeTo(JogSheet.jogStep / 1.15, 1e-6));
-        sheet.setSpeed(JogSheet.baseSpeed);
+        sheet.setSpeed(JogSheet.baseSpeed, 1.0);
         expect(sheet.stepTime, closeTo(JogSheet.jogStep, 1e-9));
+        // Pace eases across frames instead of snapping.
+        sheet.setSpeed(JogSheet.baseSpeed * 1.5, 1 / 60);
+        expect(sheet.stepTime, greaterThan(JogSheet.jogStep / 1.5 + 1e-4));
+        expect(sheet.stepTime, lessThan(JogSheet.jogStep));
       });
     });
   });

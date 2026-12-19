@@ -28,6 +28,9 @@ class WalkSheet {
   /// comes from cols 4-5 of [image]. The run (moving) cycle comes from
   /// cols 0-3 of [image], or, when [runImage] is given, from the first
   /// [runFrames] cols of that sheet at [runStep] (same row order).
+  /// When [runSteps] is given (length [runFrames]), each run frame uses its
+  /// own hold time instead of a uniform [runStep] — useful for weighted jog
+  /// contact/push-off timing without inventing soft in-between frames.
   /// The run animations it creates are added to [runs] when given (the
   /// diagonals reuse them), so a caller can retime them later.
   static SimpleDirectionAnimation build(
@@ -35,8 +38,13 @@ class WalkSheet {
     Image? runImage,
     int runFrames = 4,
     double runStep = walkStep,
+    List<double>? runSteps,
     List<SpriteAnimation>? runs,
   }) {
+    assert(
+      runSteps == null || runSteps.length == runFrames,
+      'runSteps length must match runFrames',
+    );
     final rows = image.height ~/ frameSize;
     final hasLeft = rows > _left;
 
@@ -50,15 +58,31 @@ class WalkSheet {
           ),
         );
     SpriteAnimation run(int row) {
-      final a = SpriteAnimation.fromFrameData(
-        runImage ?? image,
-        SpriteAnimationData.sequenced(
-          amount: runFrames,
-          stepTime: runStep,
-          textureSize: Vector2.all(frameSize),
-          texturePosition: Vector2(0, row * frameSize),
-        ),
-      );
+      final sheet = runImage ?? image;
+      final origin = Vector2(0, row * frameSize);
+      final size = Vector2.all(frameSize);
+      final SpriteAnimation a;
+      if (runSteps != null) {
+        a = SpriteAnimation.fromFrameData(
+          sheet,
+          SpriteAnimationData.variable(
+            amount: runFrames,
+            stepTimes: runSteps,
+            textureSize: size,
+            texturePosition: origin,
+          ),
+        );
+      } else {
+        a = SpriteAnimation.fromFrameData(
+          sheet,
+          SpriteAnimationData.sequenced(
+            amount: runFrames,
+            stepTime: runStep,
+            textureSize: size,
+            texturePosition: origin,
+          ),
+        );
+      }
       runs?.add(a);
       return a;
     }
@@ -118,13 +142,37 @@ class WalkSheet {
 class JogSheet {
   static const int frames = 6;
 
-  /// Seconds per jog frame at Kaela's base speed (2.5 body lengths/s =
-  /// 80 px/s): 6 x 75 ms = 0.45 s per cycle, ~36 px of ground per cycle
-  /// (two steps of ~18 px).
-  static const double jogStep = 0.075;
+  /// Full two-step cycle length at pace 1.0. ~32 px of ground at [baseSpeed]
+  /// (one body length). Slightly snappier than the old uniform 0.45 s loop so
+  /// the six hard frames read smoother without soft in-betweens.
+  static const double cycleDuration = 0.40;
 
-  /// Base ground speed the [jogStep] cadence is tuned for.
+  /// Mean seconds per jog frame at base speed ([cycleDuration] / [frames]).
+  static const double jogStep = cycleDuration / frames;
+
+  /// Relative holds for contact / passing / push-off (two steps). Contacts
+  /// plant longer; push-offs snap — less mechanical than equal frame times.
+  /// Mean weight is 1.0 so [jogStep] stays the average.
+  static const List<double> jogStepWeights = [
+    1.25, // contact R
+    0.95, // down / passing
+    0.80, // push-off
+    1.25, // contact L
+    0.95, // down / passing
+    0.80, // push-off
+  ];
+
+  /// Per-frame holds at pace 1.0 (sum = [cycleDuration]).
+  static List<double> get baseSteps => [
+        for (final w in jogStepWeights) jogStep * w,
+      ];
+
+  /// Base ground speed the cadence is tuned for (2.5 body lengths/s = 80 px/s).
   static const double baseSpeed = 32 * 2.5;
+
+  /// How fast cadence eases toward the target speed (avoids hitchy retimes
+  /// when velocity jitters against walls / path corners).
+  static const double _paceLerpPerSecond = 10;
 
   final SimpleDirectionAnimation animation;
   final List<SpriteAnimation> _runs;
@@ -154,26 +202,41 @@ class JogSheet {
       walk,
       runImage: jog,
       runFrames: frames,
-      runStep: jogStep,
+      runSteps: baseSteps,
       runs: runs,
     );
     return JogSheet._(anim, runs);
   }
 
-  /// Current step time per jog frame.
+  /// Mean step time across the six frames at the current pace.
   double get stepTime => jogStep / _pace;
+
+  /// Current two-step cycle length (seconds).
+  double get cycleTime => cycleDuration / _pace;
+
+  /// Time between footfalls (two contacts per cycle) — for SFX sync.
+  double get footstepInterval => cycleTime / 2;
 
   /// Keeps the cadence matched to the ground speed so the feet don't slide:
   /// [speed] in px/s (e.g. moss noodles' +15 %). Clamped to 0.5x-1.5x.
-  void setSpeed(double speed) {
+  /// Pass [dt] so pace eases instead of snapping on every speed blip.
+  void setSpeed(double speed, [double dt = 1 / 60]) {
     if (speed <= 1) return; // standing / pushing into a wall: keep the pace
-    final pace = (speed / baseSpeed).clamp(0.5, 1.5);
-    if ((pace - _pace).abs() < 0.01) return;
-    _pace = pace;
-    final step = stepTime;
+    final target = (speed / baseSpeed).clamp(0.5, 1.5);
+    final t = (dt * _paceLerpPerSecond).clamp(0.0, 1.0);
+    final eased = _pace + (target - _pace) * t;
+    // Snap when close enough to avoid endless micro-updates.
+    final next = (target - eased).abs() < 0.002 ? target : eased;
+    if ((next - _pace).abs() < 1e-9) return;
+    _pace = next;
+    _applyPace();
+  }
+
+  void _applyPace() {
+    final steps = baseSteps;
     for (final a in _runs) {
-      for (final f in a.frames) {
-        f.stepTime = step;
+      for (var i = 0; i < a.frames.length; i++) {
+        a.frames[i].stepTime = steps[i] / _pace;
       }
     }
   }
