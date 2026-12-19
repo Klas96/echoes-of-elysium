@@ -45,12 +45,10 @@ class NightTilesets {
   /// Last night flag we fully applied; null until the first apply.
   static bool? _appliedNight;
 
-  /// Frames since last catch-up scan while night state is stable.
-  static int _catchUpFrames = 0;
-
-  /// ~1 Hz catch-up for sprites cached after the first swap (late tiles).
-  /// Full spriteCache walks every frame were a walk/night lag hotspot (EOE-118).
-  static const catchUpEveryFrames = 60;
+  /// [MapAssetsManager.spriteCache] length at last full walk — catch-up only
+  /// when new sprites appear (EOE-119). Frame-timed ~1 Hz catch-up from
+  /// EOE-118 caused periodic hitches while walking.
+  static int _lastCacheLen = -1;
 
   /// Whether cached sprites currently point at night sheets.
   static bool get night => _night;
@@ -69,18 +67,19 @@ class NightTilesets {
 
   /// Retarget every map sprite that uses a known day sheet.
   ///
-  /// Full cache walks only on day↔night transitions (and a throttled catch-up
-  /// for tiles registered after the first sync). Calling every frame from
-  /// [_CameraProbe] used to scan thousands of sprites × every sheet pair.
+  /// Full cache walks only on day↔night transitions, when the sprite cache
+  /// grows (late-cached tiles), or when [force] is set. Calling every frame
+  /// from [_CameraProbe] used to scan thousands of sprites × every sheet pair
+  /// (EOE-118); a fixed ~1 Hz rescan then spiked hitch while walking (EOE-119).
   static void apply(bool night, {bool force = false}) {
     if (!_loaded) return;
-    if (!force && _appliedNight == night) {
-      if (++_catchUpFrames < catchUpEveryFrames) return;
-      _catchUpFrames = 0;
-    } else {
-      _catchUpFrames = 0;
+    final cacheLen = MapAssetsManager.spriteCache.length;
+    final transition = _appliedNight != night;
+    if (!force && !transition && cacheLen == _lastCacheLen) {
+      return;
     }
     _appliedNight = night;
+    _lastCacheLen = cacheLen;
     _night = night;
     for (final e in pairs.entries) {
       final dayImg = Flame.images.fromCache(e.key);
@@ -104,6 +103,6 @@ class NightTilesets {
     _night = false;
     _loaded = false;
     _appliedNight = null;
-    _catchUpFrames = 0;
+    _lastCacheLen = -1;
   }
 }

@@ -40,19 +40,6 @@ class ClickPathfinder {
   /// retain across calls.
   static final Set<(int, int)> _scratchBarriers = {};
 
-  /// Short-lived combined barrier cache so chase repaths do not rescan every
-  /// solid on the map every 0.7s (EOE-118). Invalidated by [clearCache] /
-  /// [invalidateDynamicBarriers] (boulder open, map change).
-  static Set<(int, int)>? _barrierSnapshot;
-  static int _barrierSnapshotMs = 0;
-  static const _barrierCacheTtlMs = 250;
-
-  /// Reused A* working buffers (woods map ≈ 15k cells).
-  static List<double> _gScore = const [];
-  static List<int> _cameFrom = const [];
-  static List<bool> _closed = const [];
-  static final List<(double, int)> _heapScratch = [];
-
   /// Load solid tile collisions from a Tiled map asset (e.g. `maps/world.tmj`).
   /// Call from map `onReady` before the player clicks.
   static Future<void> primeFromAsset(String mapPath) async {
@@ -201,16 +188,8 @@ class ClickPathfinder {
     _cachedMap = null;
     _tileBarriers = {};
     _scratchBarriers.clear();
-    _barrierSnapshot = null;
-    _barrierSnapshotMs = 0;
     _cols = 0;
     _rows = 0;
-  }
-
-  /// Drop the live barrier snapshot (call when a boulder/gate opens).
-  static void invalidateDynamicBarriers() {
-    _barrierSnapshot = null;
-    _barrierSnapshotMs = 0;
   }
 
   /// Half-cell size in world px (for debug overlays).
@@ -232,21 +211,16 @@ class ClickPathfinder {
 
   static (int, int) cellOf(Vector2 world) => _clampCell(_cellOf(world));
 
-  /// Tile walls are cached; stones/gates are re-scanned on a short TTL so a
-  /// boulder that finished [onLoad] after the first path is never missing for
-  /// long (a Bonds.revision-only cache let paths tunnel through the nook rock).
+  /// Tile walls are cached; stones/gates are re-scanned every click so a
+  /// boulder that finished [onLoad] after the first path is never missing
+  /// (a Bonds.revision-only cache let paths tunnel through the nook rock).
+  /// EOE-118's 250 ms snapshot + Set.copy added cost on every chase repath
+  /// (0.7s > TTL) without a wired invalidate — reverted in EOE-119.
   static Set<(int, int)> _combinedBarriers(BonfireGameInterface game) {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final snap = _barrierSnapshot;
-    if (snap != null && now - _barrierSnapshotMs < _barrierCacheTtlMs) {
-      return snap;
-    }
     final barriers = _scratchBarriers
       ..clear()
       ..addAll(_tileBarriers);
     _addDynamicSolids(game, barriers);
-    _barrierSnapshot = Set<(int, int)>.of(barriers);
-    _barrierSnapshotMs = now;
     return barriers;
   }
 
@@ -259,15 +233,11 @@ class ClickPathfinder {
     (int, int) end,
   ) {
     final n = _cols * _rows;
-    _ensureAstarBuffers(n);
-    final gScore = _gScore;
-    final cameFrom = _cameFrom;
-    final closed = _closed;
-    for (var i = 0; i < n; i++) {
-      gScore[i] = double.infinity;
-      cameFrom[i] = -1;
-      closed[i] = false;
-    }
+    // Fresh List.filled — EOE-118 reuse + Dart for-loop refill of ~15k cells
+    // was not a win for click/chase hitches (EOE-119).
+    final gScore = List<double>.filled(n, double.infinity);
+    final cameFrom = List<int>.filled(n, -1);
+    final closed = List<bool>.filled(n, false);
 
     int idx((int, int) c) => c.$2 * _cols + c.$1;
 
@@ -280,8 +250,7 @@ class ClickPathfinder {
     var bestH = _heuristic(start, end);
 
     // Heap entries: (f, cellIndex)
-    final heap = _heapScratch..clear();
-    _heapPush(heap, (bestH, startI));
+    final heap = <(double, int)>[(bestH, startI)];
 
     const ortho = <(int, int)>[
       (0, -1),
@@ -346,13 +315,6 @@ class ClickPathfinder {
     // Goal unreachable — walk as close as the connected walkable allows.
     if (bestI == startI) return [];
     return _reconstruct(cameFrom, bestI, barriers);
-  }
-
-  static void _ensureAstarBuffers(int n) {
-    if (_gScore.length == n) return;
-    _gScore = List<double>.filled(n, double.infinity);
-    _cameFrom = List<int>.filled(n, -1);
-    _closed = List<bool>.filled(n, false);
   }
 
   static double _heuristic((int, int) a, (int, int) b) {
