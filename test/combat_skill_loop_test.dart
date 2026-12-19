@@ -22,6 +22,15 @@ void main() {
       }
     });
 
+    test('overworld tags stay on one compact line', () {
+      expect(DroneKind.scout.tagLine(2, showKind: true), 'SCOUT LV2');
+      expect(DroneKind.scout.tagLine(2, showKind: false), 'LV2');
+      expect(DroneKind.sniper.tagLine(4, showKind: true), 'SNIPER LV4');
+      // Longest kind still fits a phone-friendly single token pair.
+      expect(DroneKind.shield.tagLine(5, showKind: true), 'SHIELD LV5');
+      expect(DroneKind.swarm.tagLine(1, showKind: true), 'SWARM LV1');
+    });
+
     test('Phase unlocks early for the dodge skill loop', () {
       expect(Progression.phaseUnlockLevel, 2);
       expect(Progression.pulseUnlockLevel, greaterThan(Progression.phaseUnlockLevel));

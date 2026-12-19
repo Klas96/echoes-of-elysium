@@ -673,24 +673,27 @@ class SentinelDrone extends GameDecoration {
       outline: col,
     );
 
+    // Compact single-line boss tag (matches UEC drone footprint).
     final lvTp = TextPainter(
       text: TextSpan(
-        text: 'LV$enemyLevel  P$_phase',
+        text: 'LV$enemyLevel P$_phase',
         style: TextStyle(
           color: Colors.white.withValues(alpha: 0.95),
-          fontSize: 9,
-          fontWeight: FontWeight.w700,
+          fontSize: 7,
+          fontWeight: FontWeight.w800,
+          height: 1.0,
+          letterSpacing: 0.2,
           shadows: const [
             Shadow(
                 color: Colors.black87,
-                blurRadius: 2,
-                offset: Offset(0, 1)),
+                blurRadius: 0,
+                offset: Offset(1, 1)),
           ],
         ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    lvTp.paint(canvas, Offset(cx - lvTp.width / 2, barY - lvTp.height - 2));
+    lvTp.paint(canvas, Offset(cx - lvTp.width / 2, barY - lvTp.height - 1));
 
     if (GameDebug.isOn) {
       final tileX = (absolutePosition.x / 32).toStringAsFixed(0);
