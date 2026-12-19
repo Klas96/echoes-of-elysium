@@ -1641,8 +1641,10 @@ def grotto() -> dict:
         F[4][3] = MOSS_F
         F[4][4] = MOSS_F
         # Props south of tall face (row 3+). Keep primary drip approachable.
+        # Memory shard is NOT a baked CRYSTAL prop — RoomMemoryFragment draws
+        # sprites/fragment.png and hides it once woodsPondFragment is collected.
+        # Baking tile 58 here left a permanent shard after TAKE (EOE-137).
         crystal_x = 6 if primary != 6 else 5
-        P[3][crystal_x] = CRYSTAL
         if 2 != primary:
             P[3][2] = ROCK
         else:

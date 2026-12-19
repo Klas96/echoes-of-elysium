@@ -32,9 +32,10 @@ Playbook: store `docs/interior-pixel-art-lessons.md`.
   gutters so tiles have no black seams)
 - `grotto_pool.jpg` / `grotto_moss.jpg` — opaque floor accents
 - Props (one object each): rock, fern; opaque warm-olive doormat (`MAT_CAVE`)
-- **Crystal (58)** = canonical purple memory shard
-  `assets/images/sprites/fragment.png` (same as overworld FragmentPickup /
-  RoomMemoryFragment) — hard post-pass only; do not invent a cyan grotto crystal
+- **Memory shard** is drawn at runtime by `RoomMemoryFragment`
+  (`sprites/fragment.png`), not baked as props tile 58 — a baked crystal
+  stayed visible after TAKE. Tile 58 may still exist on the sheet for
+  overworld parity; do not place it in `pond_grotto` props.
 - Props: binary alpha; exterior-only void flood; fill interior holes; 1px ink;
   **≥2px inset** for every prop; lift rock midtones vs dark floor
 

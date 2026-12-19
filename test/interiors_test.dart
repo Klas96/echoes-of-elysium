@@ -15,6 +15,8 @@ import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/ui/shop_ui.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/interiors/room_actions.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/interiors/room_data.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/interiors/room_panel.dart';
+import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/region_gates.dart'
+    show woodsPondFragment;
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/interiors/room_scene.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/interiors/room_services.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/interiors/room_text.dart';
@@ -165,6 +167,22 @@ void main() {
         expect(_pngSize('assets/images/sprites/${n}_walk.png'), (192, 128));
         expect(_pngSize('assets/images/sprites/npc_$n.png'), (30, 30));
       }
+    });
+
+    // EOE-137: baked props tile 58 stayed visible after TAKE; shard is live-only.
+    test('pond grotto memory shard is not a baked props crystal', () {
+      const crystalTile = 58;
+      final r = _room('pond_grotto');
+      final frag = r.spots.singleWhere((s) => s.id == 'pond_fragment');
+      expect(frag.kind, 'clue');
+      for (final row in r.props) {
+        expect(row, isNot(contains(crystalTile)),
+            reason: 'CRYSTAL prop would persist after collect');
+      }
+      expect(woodsPondFragment, startsWith('world:fragment:'));
+      expect(SaveService.data.collected.contains(woodsPondFragment), isFalse);
+      SaveService.data.collected.add(woodsPondFragment);
+      expect(SaveService.data.collected.contains(woodsPondFragment), isTrue);
     });
 
     test('tea house and noodle shop spawn just inside the door (#31 follow-up)', () {

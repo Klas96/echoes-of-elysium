@@ -23,7 +23,7 @@ illustration scale; she read as a figurine in a hall.
 | Tile | 32 px, hard pixels, nearest-neighbour |
 | Room | 12×8 by default; `tea_house` hub is 16×10 |
 | Door | 2 tiles wide, centred on the south wall. Mat is the south row; spawn is two tiles north of the mat (`door_x`, `H - 3`) |
-| Furniture | 1 tile (counter, table, chest, desk, crystal). Bed is 1×2, head then foot |
+| Furniture | 1 tile (counter, table, chest, desk). Bed is 1×2, head then foot. Pond grotto memory shard is runtime-only (`RoomMemoryFragment`), not a baked props crystal |
 
 Rebuild art and JSON together:
 

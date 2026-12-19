@@ -383,7 +383,10 @@ class _RoomScreenState extends State<RoomScreen> {
                 for (final l in room.lights) RoomGlow(room, l),
                 for (final s in _usableSpots(room)) RoomSpotComponent(room, s),
                 // Same purple crystal as overworld FragmentPickup (#58 look).
-                if (room.id == 'pond_grotto') RoomMemoryFragment(room),
+                // Not baked into props — hide/remove once collected (EOE-137).
+                if (room.id == 'pond_grotto' &&
+                    !SaveService.data.collected.contains(woodsPondFragment))
+                  RoomMemoryFragment(room),
                 InteractionManager(),
                 DayClock(),
               ],
@@ -915,11 +918,12 @@ class RoomGlow extends GameComponent {
 }
 
 /// Pond-grotto memory crystal — same purple [fragment.png] + halo as land
-/// [FragmentPickup], not the cyan tileset prop.
+/// [FragmentPickup]. Drawn live (not a baked props tile) so TAKE can remove it.
 class RoomMemoryFragment extends GameComponent {
   final RoomData room;
   Sprite? _sprite;
   double _pulse = 0;
+  bool _removed = false;
 
   RoomMemoryFragment(this.room) {
     final match = room.spots.where((s) => s.id == 'pond_fragment');
@@ -937,6 +941,11 @@ class RoomMemoryFragment extends GameComponent {
 
   @override
   Future<void> onLoad() async {
+    if (_taken) {
+      _removed = true;
+      removeFromParent();
+      return;
+    }
     try {
       _sprite = await Sprite.load('sprites/fragment.png');
     } catch (_) {
@@ -948,12 +957,18 @@ class RoomMemoryFragment extends GameComponent {
   @override
   void update(double dt) {
     super.update(dt);
-    if (!_taken) _pulse += dt * 3.5;
+    if (_removed) return;
+    if (_taken) {
+      _removed = true;
+      removeFromParent();
+      return;
+    }
+    _pulse += dt * 3.5;
   }
 
   @override
   void render(Canvas canvas) {
-    if (_taken) return;
+    if (_taken || _removed) return;
     final cx = size.x / 2;
     final cy = size.y / 2;
     final p = sin(_pulse);
