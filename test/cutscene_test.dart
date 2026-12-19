@@ -139,7 +139,11 @@ void main() {
       final endingA = _asset('ending_a');
       final beat = endingA.videoBeat!;
       expect(beat.asset, 'assets/cutscenes/ending_a/core_battle.mp4');
+      expect(beat.webAsset, 'assets/cutscenes/ending_a/core_battle_web.mp4');
       expect(File(beat.asset).existsSync(), isTrue);
+      expect(File(beat.webAsset!).existsSync(), isTrue);
+      expect(beat.assetForPlatform(forWeb: false), beat.asset);
+      expect(beat.assetForPlatform(forWeb: true), beat.webAsset);
       expect(beat.replaceFrom, 3);
       expect(beat.replaceTo, 7);
       expect(endingA.slice(0, 3).panels, hasLength(3));

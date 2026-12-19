@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
@@ -299,7 +299,7 @@ class _CutsceneWithOptionalVideoState extends State<CutsceneWithOptionalVideo> {
       case _SeqPhase.video:
         return VideoCutscenePlayer(
           key: const ValueKey('cutscene-video'),
-          asset: beat.asset,
+          asset: beat.assetForPlatform(forWeb: kIsWeb),
           onFinished: _advanceFromVideoOk,
           onFailed: _advanceFromVideoFail,
         );
