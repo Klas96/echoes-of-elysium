@@ -406,10 +406,7 @@ class SentinelDrone extends GameDecoration {
       _clearAdds();
       SentinelArena.instance?.open();
       Progression.onSentinelKilled(enemyLevel: enemyLevel);
-      gameRef.add(ExplosionEffect(
-        position.clone(),
-        kindColor: const Color(0xFFFF6622),
-      ));
+      gameRef.add(ExplosionEffect(position.clone()));
       Future.microtask(onDefeated);
       removeFromParent();
     }

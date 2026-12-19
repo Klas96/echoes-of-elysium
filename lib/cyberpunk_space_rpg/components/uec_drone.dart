@@ -434,10 +434,7 @@ class UECDrone extends GameDecoration {
         if (nest != null && nest.isNotEmpty) Quests.onNestDroneKilled(nest);
         Quests.onDroneKilled(SaveService.data.regionId);
       }
-      gameRef.add(ExplosionEffect(
-        position.clone(),
-        kindColor: _stats.aggroColor,
-      ));
+      gameRef.add(ExplosionEffect(position.clone()));
       removeFromParent();
       return;
     }
