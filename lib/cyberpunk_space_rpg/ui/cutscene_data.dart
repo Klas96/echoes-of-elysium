@@ -142,8 +142,12 @@ class Cutscene {
 
 /// Mid-cutscene video that replaces a run of still panels when it plays.
 class CutsceneVideoBeat {
-  /// Asset path (`assets/cutscenes/.../file.mp4`).
+  /// Default / mobile asset path (`assets/cutscenes/.../file.mp4`).
   final String asset;
+
+  /// Optional higher-quality web asset; used when [assetForPlatform] is asked
+  /// for web (browsers tolerate a larger download than phones).
+  final String? webAsset;
 
   /// Inclusive 0-based panel index where the video is inserted (replaces from here).
   final int replaceFrom;
@@ -153,16 +157,25 @@ class CutsceneVideoBeat {
 
   const CutsceneVideoBeat({
     required this.asset,
+    this.webAsset,
     required this.replaceFrom,
     required this.replaceTo,
   });
 
-  /// JSON: `{"file": "core_battle.mp4", "replacePanels": [4, 5, 6, 7]}` with
-  /// 1-based panel numbers matching `<id>_pN.webp` authoring.
+  /// Mobile/default [asset], or [webAsset] when [forWeb] is true and set.
+  String assetForPlatform({required bool forWeb}) {
+    if (forWeb && webAsset != null && webAsset!.isNotEmpty) return webAsset!;
+    return asset;
+  }
+
+  /// JSON: `{"file": "core_battle.mp4", "fileWeb": "core_battle_web.mp4",
+  /// "replacePanels": [4, 5, 6, 7]}` with 1-based panel numbers matching
+  /// `<id>_pN.webp` authoring. `fileWeb` / `webFile` / `assetWeb` are aliases.
   static CutsceneVideoBeat? fromJson(Object? v, {String basePath = '', int panelCount = 0}) {
     if (v is! Map) return null;
     final file = v['file'] ?? v['asset'];
     if (file is! String || file.trim().isEmpty) return null;
+    final web = v['fileWeb'] ?? v['webFile'] ?? v['assetWeb'];
     final raw = v['replacePanels'];
     if (raw is! List || raw.isEmpty) return null;
     final ones = <int>[];
@@ -176,6 +189,7 @@ class CutsceneVideoBeat {
     if (from < 0 || to > panelCount || from >= to) return null;
     return CutsceneVideoBeat(
       asset: resolvePath(basePath, file.trim()),
+      webAsset: web is String && web.trim().isNotEmpty ? resolvePath(basePath, web.trim()) : null,
       replaceFrom: from,
       replaceTo: to,
     );
