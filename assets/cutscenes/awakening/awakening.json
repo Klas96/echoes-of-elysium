@@ -5,13 +5,18 @@
     1280,
     720
   ],
-  "note": "EOE-130: videoBeat plays opening_nest.mp4 (phone) / opening_nest_web.mp4 (browser) for the whole intro; panels 1–5 remain WebP fallback. Images contain no text. Subtitles in the lower fifth on stills.",
+  "note": "EOE-130: silent panel 1 is the videoBeat slot (opening_nest.mp4 phone / opening_nest_web.mp4 browser). Panels 2–6 keep the original illustrated intro with text+VO. Panel 1 WebP is fallback if video fails. Images contain no text.",
   "videoBeat": {
     "file": "opening_nest.mp4",
     "fileWeb": "opening_nest_web.mp4",
-    "replacePanels": [1, 2, 3, 4, 5]
+    "replacePanels": [1]
   },
   "panels": [
+    {
+      "image": "awakening_p1.webp",
+      "duration": 0.5,
+      "lines": []
+    },
     {
       "image": "awakening_p1.webp",
       "pan": {
