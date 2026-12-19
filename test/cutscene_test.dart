@@ -84,6 +84,17 @@ void main() {
       for (final p in s.panels) {
         expect(File(p.image).existsSync(), isTrue, reason: p.image);
       }
+
+      // EOE-130: opening Nest MP4 via CutsceneWithOptionalVideo (phone + web).
+      final beat = s.videoBeat!;
+      expect(beat.asset, 'assets/cutscenes/awakening/opening_nest.mp4');
+      expect(beat.webAsset, 'assets/cutscenes/awakening/opening_nest_web.mp4');
+      expect(File(beat.asset).existsSync(), isTrue);
+      expect(File(beat.webAsset!).existsSync(), isTrue);
+      expect(beat.assetForPlatform(forWeb: false), beat.asset);
+      expect(beat.assetForPlatform(forWeb: true), beat.webAsset);
+      expect(beat.replaceFrom, 0);
+      expect(beat.replaceTo, 5);
     });
 
     test('coalition.json parses, including the glow pulse shorthand', () {
@@ -430,8 +441,44 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(CutsceneScreen), findsOneWidget);
-      expect(find.byType(CutscenePlayer), findsOneWidget);
+      // EOE-130: awakening videoBeat mounts VideoCutscenePlayer (or WebP
+      // CutscenePlayer after init failure / force fallback).
+      expect(
+        find.byType(VideoCutscenePlayer).evaluate().isNotEmpty ||
+            find.byType(CutscenePlayer).evaluate().isNotEmpty ||
+            find.byType(CutsceneWithOptionalVideo).evaluate().isNotEmpty,
+        isTrue,
+      );
       expect(Cutscenes.seen(Cutscenes.awakening), isFalse);
+      await tester.pump(const Duration(seconds: 4)); // precache / video teardown
+    });
+
+    testWidgets('awakening videoBeat falls back to WebP panels when forced', (tester) async {
+      tester.view.physicalSize = const Size(1280, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      var finished = false;
+      final scene = _asset('awakening');
+      expect(scene.videoBeat, isNotNull);
+
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: CutsceneWithOptionalVideo(
+            scene: scene,
+            forceWebpFallback: true,
+            onFinished: () => finished = true,
+          ),
+        ),
+      ));
+      await tester.pump();
+      // replaceFrom == 0 → jumps straight to WebP fallback (no pre / no MP4).
+      for (var i = 0; i < 20 && find.byType(CutscenePlayer).evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.byType(VideoCutscenePlayer), findsNothing);
+      expect(find.byType(CutscenePlayer), findsOneWidget);
+      expect(finished, isFalse);
+      await tester.pump(const Duration(seconds: 4));
     });
 
     test('seen flag round-trips through the save and "once" routes skip it', () async {
