@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bonfire/bonfire.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/bonds.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/creature_species.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/friendship_stones.dart';
@@ -90,6 +91,20 @@ void main() {
       });
     });
 
+    test('stone 0 is glowmoth; mapping follows creatureOrder not befriend order', () {
+      expect(friendshipStoneCreature(0), 'glowmoth');
+      expect(creatureOrder[0], 'glowmoth');
+      for (var i = 0; i < creatureOrder.length; i++) {
+        expect(friendshipStoneCreature(i), creatureOrder[i]);
+      }
+
+      // Vine fox first → only NE (index 1), not north (0).
+      Bonds.befriend('vinefox');
+      expect(friendshipStoneLit(0), isFalse);
+      expect(friendshipStoneLit(1), isTrue);
+      expect(friendshipStonesLitCount(), 1);
+    });
+
     test('stones light one-per-animal; monolith needs all six', () {
       expect(friendshipStonesLitCount(), 0);
       expect(friendshipMonolithLit(), isFalse);
@@ -119,6 +134,14 @@ void main() {
     test('each stone has a distinct soft-aura colour', () {
       final colors = {for (var i = 0; i < 6; i++) friendshipStoneColor(i)};
       expect(colors, hasLength(6));
+    });
+
+    test('lit auras draw above dynamicAbove stone props', () {
+      // Regression: MAP+2 sat under standing_stone tiles so nothing showed.
+      final stone = FriendshipStone(Vector2(864, 512), Vector2.all(32), index: 0);
+      final mono = FriendshipMonolith(Vector2(864, 608), Vector2(32, 64));
+      expect(stone.priority, greaterThan(LayerPriority.MAP + 2));
+      expect(mono.priority, greaterThan(LayerPriority.MAP + 2));
     });
   });
 }
