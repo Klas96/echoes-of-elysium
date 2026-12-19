@@ -4,6 +4,7 @@ import 'package:bonfire/bonfire.dart';
 import 'package:flutter/material.dart';
 
 import '../creatures/interaction.dart';
+import '../game/night_tilesets.dart';
 import '../game/travel.dart';
 
 /// Invisible strip on a map border: walk into it to leave for [destLevel].
@@ -22,7 +23,7 @@ class MapEdgeExit extends GameComponent {
   final Future<void> Function()? Function()? beforeExit;
 
   /// Optional designer art for locked / open states (#55). Paths relative to
-  /// `assets/images/` (Bonfire [Sprite.load] convention).
+  /// `assets/images/` (Bonfire / [NightTilesets.loadSprite] convention).
   final String? lockedSpritePath;
   final String? openSpritePath;
 
@@ -72,12 +73,14 @@ class MapEdgeExit extends GameComponent {
   Future<void> onLoad() async {
     if (lockedSpritePath != null) {
       try {
-        _lockedSprite = await Sprite.load(lockedSpritePath!);
+        _lockedSprite = await NightTilesets.loadSprite(lockedSpritePath!);
+        NightTilesets.syncToCycle();
       } catch (_) {}
     }
     if (openSpritePath != null) {
       try {
-        _openSprite = await Sprite.load(openSpritePath!);
+        _openSprite = await NightTilesets.loadSprite(openSpritePath!);
+        NightTilesets.syncToCycle();
       } catch (_) {}
     }
     _syncSeal();

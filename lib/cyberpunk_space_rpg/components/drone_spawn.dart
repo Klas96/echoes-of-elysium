@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../creatures/bonds.dart';
 import '../game/game_debug.dart';
+import '../game/night_tilesets.dart';
 import '../game/progression.dart';
 import '../game/quests.dart';
 import '../game/save_service.dart';
@@ -90,7 +91,8 @@ class DroneSpawnPoint extends GameDecoration {
   Future<void> onLoad() async {
     active.add(this);
     try {
-      _sprite = await Sprite.load(_style.spritePath);
+      _sprite = await NightTilesets.loadSprite(_style.spritePath);
+      NightTilesets.syncToCycle();
     } catch (_) {
       _sprite = null;
     }

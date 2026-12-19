@@ -1,5 +1,4 @@
 import 'package:bonfire/bonfire.dart';
-import 'package:bonfire/map/util/map_assets_manager.dart';
 import 'package:flutter/material.dart';
 
 import '../audio/sfx_manager.dart';
@@ -55,9 +54,9 @@ class Building extends GameDecorationWithCollision with Interactable {
 
   Building(Vector2 position, {required this.id, required this.def})
       : super.withSprite(
-          // Via MapAssetsManager so [NightTilesets] can retarget the same
-          // spriteCache entry as map tiles (Sprite.load alone never swaps).
-          sprite: MapAssetsManager.getFutureSprite('maps/buildings/$id.png'),
+          // Via [NightTilesets.loadSprite] so the night sheet swap can retarget
+          // the same spriteCache entry as map tiles.
+          sprite: NightTilesets.loadSprite('maps/buildings/$id.png'),
           position: position,
           size: Vector2(def.w, def.h),
           collisions: [

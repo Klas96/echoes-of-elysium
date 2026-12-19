@@ -338,6 +338,30 @@ class Level:
     def obj(self, obj, x, y, w, h, **props):
         self.objects.append(dict(name=obj, x=float(x), y=float(y), w=float(w), h=float(h), props=props))
 
+    def promote_props_to_objects(self, name):
+        """Lift 1×1 props-layer tiles into gameplay objects (standalone night sprites).
+
+        Used for `rock_moss`: atlas `dynamicAbove` still read day-bright for Klas;
+        objects load via NightTilesets like stump / buildings.
+        """
+        if name not in self.ts.props:
+            raise SystemExit(f"promote_props_to_objects: unknown prop {name}")
+        pw, ph, grid = self.ts.props[name]
+        if pw != 1 or ph != 1:
+            raise SystemExit(f"promote_props_to_objects: only 1x1 props supported ({name} is {pw}x{ph})")
+        tid = grid[0][0]
+        n = 0
+        for y in range(self.H):
+            for x in range(self.W):
+                if int(self.props[y, x]) != tid:
+                    continue
+                self.props[y, x] = -1
+                self.obj(name, x * T, y * T, pw * T, ph * T)
+                n += 1
+        # Drop matching instances so lot-clear / roof-prop cleanup stays consistent.
+        self.instances = [(nm, ix, iy) for (nm, ix, iy) in self.instances if nm != name]
+        return n
+
     def stamp(self, name, x, y, layer=None):
         w, h, grid = self.ts.props[name]
         L = self.props if layer is None else layer
@@ -1522,6 +1546,8 @@ def map1():
     lv.vignette(*P["oldroad"], [
         ("rock_moss", 1, 0), ("log", -1, 1), ("flowers", 0, -1),
     ])
+    # Standalone night twin (NightTilesets) — not atlas dynamicAbove.
+    lv.promote_props_to_objects("rock_moss")
     lv.building("ranger_cabin", 18, 2)
     # gameplay objects
     place(lv, "spawn", *P["spawn"])

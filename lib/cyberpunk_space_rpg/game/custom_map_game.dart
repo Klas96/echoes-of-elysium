@@ -963,6 +963,7 @@ Map<String, ObjectBuilder> _mapObjects(String mapId) => {
       // Main-route ability gates (brief-woods-befriend-gates)
       'abilitygate': (p) => buildAbilityGate((p.others['gate'] ?? '').toString(), p.position, p.size) ?? _Gone(),
       'stump': (p) => SweetrootStump(p.position, p.size),
+      'rock_moss': (p) => RockMoss(p.position, p.size),
       'sweetroot': (p) => SweetrootDrop(p.position),
       'pebble': (p) => RiverPebble(p.position, id: _pickupId(mapId, 'pebble', p)),
       'moonflower': (p) => Moonflower(p.position),
