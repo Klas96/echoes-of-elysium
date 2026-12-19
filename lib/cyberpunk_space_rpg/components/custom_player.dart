@@ -442,7 +442,7 @@ class CustomPlayer extends SimplePlayer with BlockMovementCollision, InstantFaci
     if (!isRespawning) _reconcileKeyboardMovement();
     super.update(dt);
     _clampToMapBounds();
-    _jog?.setSpeed(velocity.length);
+    _jog?.setSpeed(velocity.length, dt);
     // Throttle HUD notifier — cloning every frame rebuilt Flutter debug text.
     final prev = positionNotifier.value;
     if ((position.x - prev.x).abs() >= 1 || (position.y - prev.y).abs() >= 1) {
@@ -850,7 +850,9 @@ class CustomPlayer extends SimplePlayer with BlockMovementCollision, InstantFaci
       _footstepTimer -= dt;
       if (_footstepTimer <= 0) {
         SfxManager().playFootstep();
-        _footstepTimer = 0.38;
+        // Match the jog's two contacts per cycle (was a fixed 0.38s that
+        // lagged the legs).
+        _footstepTimer = _jog?.footstepInterval ?? JogSheet.cycleDuration / 2;
       }
     } else {
       _footstepTimer = 0;

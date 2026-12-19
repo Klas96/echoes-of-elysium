@@ -786,7 +786,7 @@ class RoomPlayer extends SimplePlayer with BlockMovementCollision, InstantFacing
     }
     super.update(dt);
     _clampToRoomBounds();
-    _jog?.setSpeed(velocity.length);
+    _jog?.setSpeed(velocity.length, dt);
     Meals.tick(dt);
     final (tx, ty) = tile;
     final onMat = room.door.contains(tx, ty);
@@ -801,7 +801,7 @@ class RoomPlayer extends SimplePlayer with BlockMovementCollision, InstantFacing
       _step -= dt;
       if (_step <= 0) {
         SfxManager().playFootstep();
-        _step = 0.38;
+        _step = _jog?.footstepInterval ?? JogSheet.cycleDuration / 2;
       }
     } else {
       _step = 0;
