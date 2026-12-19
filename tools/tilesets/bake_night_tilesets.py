@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Bake night variants of overworld tilesheets + building props (EOE-99).
+"""Bake night variants of overworld tilesheets + building/obstacle props (EOE-99).
 
 Night sheets are the day art with [DayCycle.tint] at full night (colour
 0x0A1236, alpha 0.46) source-over blended onto opaque pixels. Light-fixture
 tiles stay day-bright so lanterns/lamps still read as lit without a HUD
-redraw over Kaela. Building props restore day-bright window / lamp / neon
-pixels the same way (shell gets the wash; panes stay lit).
+redraw over Kaela. Building / obstacle props restore day-bright window /
+lamp / neon pixels the same way (shell gets the wash; panes stay lit).
 
   python3 tools/tilesets/bake_night_tilesets.py
 """
@@ -19,9 +19,32 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / "assets" / "images" / "maps"
+IMAGES = ROOT / "assets" / "images"
+ASSETS = IMAGES / "maps"
 TILESETS = ASSETS / "tilesets"
 BUILDINGS = ASSETS / "buildings"
+
+# Standalone scenery (Flame paths under assets/images/). Keep in sync with
+# NightTilesets.props — skip anims / FX / always-lit overlays.
+PROP_DAYS = (
+    "obstacles/sweetroot_stump_plain.png",
+    "obstacles/road_boulder_closed.png",
+    "obstacles/road_boulder_open.png",
+    "obstacles/road_boulder_open_ground.png",
+    "obstacles/bramble_closed.png",
+    "obstacles/bramble_open.png",
+    "obstacles/chest_plain.png",
+    "obstacles/glyph.png",
+    "obstacles/pond_grotto_dark.png",
+    "obstacles/pond_grotto_lit.png",
+    "obstacles/woods_south_exit_locked.png",
+    "obstacles/drone_spawn_scout.png",
+    "obstacles/drone_spawn_swarm.png",
+    "obstacles/drone_spawn_sniper.png",
+    "obstacles/drone_spawn_shield.png",
+    "sprites/obstacles/story_gate.png",
+    "sprites/obstacles/story_gate_open.png",
+)
 
 # Matches DayCycle.tint at darkness=1, strength=1.
 NIGHT_RGB = np.array([0x0A, 0x12, 0x36], dtype=np.float64)
@@ -117,7 +140,8 @@ def restore_emissive_pixels(day: np.ndarray, night: np.ndarray) -> np.ndarray:
     return out
 
 
-def bake_building(path: Path) -> Path | None:
+def bake_prop(path: Path) -> Path | None:
+    """Bake one free-standing PNG (building or obstacle); skip night twins."""
     if path.name.endswith("_night.png"):
         return None
     day = np.array(Image.open(path).convert("RGBA"))
@@ -134,7 +158,11 @@ def main() -> None:
     for name in SHEETS:
         written.append(bake_sheet(name))
     for path in sorted(BUILDINGS.glob("*.png")):
-        out = bake_building(path)
+        out = bake_prop(path)
+        if out is not None:
+            written.append(out)
+    for rel in PROP_DAYS:
+        out = bake_prop(IMAGES / rel)
         if out is not None:
             written.append(out)
     for p in written:

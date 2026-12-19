@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../audio/sfx_manager.dart';
 import '../components/custom_player.dart';
+import '../game/night_tilesets.dart';
 import '../interiors/room_scene.dart';
 import 'creature_components.dart';
 import 'creature_species.dart';
@@ -105,8 +106,9 @@ abstract class AbilityGate extends GameComponent with Interactable {
     // Cannot add() in the constructor — Bonfire needs gameRef for hitboxes.
     openT = isOpen ? 1 : 0;
     _setColliders(isOpen ? openColliders : closedColliders);
-    _closed = await Sprite.load(closedArt);
-    _open = await Sprite.load(openArt);
+    _closed = await NightTilesets.loadSprite(closedArt);
+    _open = await NightTilesets.loadSprite(openArt);
+    NightTilesets.syncToCycle();
     // Save may finish loading after the first sync; refresh state + colliders.
     openT = isOpen ? 1 : 0;
     _setColliders(isOpen ? openColliders : closedColliders);
@@ -421,7 +423,8 @@ class FallenBoulderGate extends AbilityGate {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    _groundSprite = await Sprite.load(GateArt.boulderOpenGround);
+    _groundSprite = await NightTilesets.loadSprite(GateArt.boulderOpenGround);
+    NightTilesets.syncToCycle();
     if (isOpen) _mountGround();
   }
 

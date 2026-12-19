@@ -15,6 +15,11 @@ void main() {
       }
       expect(NightTilesets.sheets.length, 5);
       expect(NightTilesets.buildings.length, 7);
+      expect(NightTilesets.props.length, 17);
+      expect(
+        NightTilesets.props.containsKey('obstacles/sweetroot_stump_plain.png'),
+        isTrue,
+      );
     });
 
     test('swap follows DayCycle.isNight (nightfall / dawn)', () {
