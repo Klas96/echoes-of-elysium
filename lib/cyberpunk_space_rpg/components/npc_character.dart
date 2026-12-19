@@ -155,10 +155,11 @@ class NpcCharacter extends SimpleNpc {
     final p = sin(_pulse);
 
     // Soft glow aura — radial falloff (not MaskFilter hard disc).
+    // Fixed radius — soft_aura caches shaders; radius pulse was thrashing.
     paintSoftAura(
       canvas,
       Offset(cx, cy),
-      r + 10 + p * 2,
+      r + 10,
       col,
       coreAlpha: 0.16 + p * 0.05,
       paint: _auraPaint,

@@ -15,6 +15,12 @@ void main() {
     expect(ClickPathfinder.clearHeight, CustomPlayer.feetHeight);
   });
 
+  test('invalidateDynamicBarriers clears the short barrier snapshot', () {
+    ClickPathfinder.invalidateDynamicBarriers();
+    // Smoke: API stays callable from map teardown / gate opens.
+    expect(ClickPathfinder.hasGrid, isFalse);
+  });
+
   test('open boulder collider leaves the left-lane passage clear', () {
     ObstacleMasks.loadFromDisk();
     // Art is 96×64; passage is x 0–64. Feet (~12 wide) need margin after

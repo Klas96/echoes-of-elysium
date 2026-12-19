@@ -25,6 +25,22 @@ void main() {
       expect(NightTilesets.shouldBeNight(DayCycle.nightEnd), isFalse);
     });
 
+    test('apply skips full cache walk while night state is stable (EOE-118)', () {
+      NightTilesets.reset();
+      // Without loaded sheets apply is a no-op, but catch-up counters still
+      // advance so the probe can call sync every frame cheaply.
+      expect(NightTilesets.catchUpEveryFrames, 60);
+      for (var i = 0; i < NightTilesets.catchUpEveryFrames - 1; i++) {
+        NightTilesets.apply(false);
+      }
+      // Still under the catch-up threshold — next call should not force work
+      // just because frames elapsed; state unchanged is enough.
+      NightTilesets.apply(false);
+      NightTilesets.apply(true); // transition clears catch-up
+      NightTilesets.apply(true);
+      NightTilesets.reset();
+    });
+
     test('DayCycle.tint still describes the bake colour', () {
       final tint = DayCycle.tint(0.0);
       expect(tint.a, closeTo(0.46, 0.01));

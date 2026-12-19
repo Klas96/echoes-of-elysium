@@ -1,3 +1,4 @@
+import 'dart:math' show max;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -29,31 +30,38 @@ void paintSoftAura(
 }) {
   final p = paint ?? _scratch;
   final cache = _caches[p] ??= _AuraCache();
-  final aKey = (coreAlpha * 40).round();
-  final rKey = (radius * 2).round();
+  // Quantize pulse so sin()-wobble auras (NPC / stones / companions) reuse
+  // one RadialGradient instead of createShader every frame (EOE-118).
+  final aKey = (coreAlpha * 20).round();
+  final rKey = ((radius + 1) / 2).floor(); // 2px radius buckets
   final cKey = Object.hash(color.r, color.g, color.b);
+  final cx = center.dx.roundToDouble();
+  final cy = center.dy.roundToDouble();
+  final centerKey = Offset(cx, cy);
+  final drawR = max(2.0, rKey * 2.0);
   if (cache.shader == null ||
-      cache.center != center ||
+      cache.center != centerKey ||
       cache.rKey != rKey ||
       cache.aKey != aKey ||
       cache.cKey != cKey) {
+    final core = aKey / 20.0;
     cache
-      ..center = center
+      ..center = centerKey
       ..rKey = rKey
       ..aKey = aKey
       ..cKey = cKey
       ..shader = RadialGradient(
         colors: [
-          color.withValues(alpha: coreAlpha),
-          color.withValues(alpha: coreAlpha * 0.45),
+          color.withValues(alpha: core),
+          color.withValues(alpha: core * 0.45),
           color.withValues(alpha: 0),
         ],
         stops: const [0.0, 0.45, 1.0],
-      ).createShader(Rect.fromCircle(center: center, radius: radius));
+      ).createShader(Rect.fromCircle(center: centerKey, radius: drawR));
   }
   p
     ..maskFilter = null
     ..shader = cache.shader;
-  canvas.drawCircle(center, radius, p);
+  canvas.drawCircle(centerKey, drawR, p);
   p.shader = null;
 }

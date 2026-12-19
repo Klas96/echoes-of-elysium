@@ -76,10 +76,11 @@ class FriendshipStone extends GameComponent {
   @override
   void render(Canvas canvas) {
     if (!_lit) return;
+    // Pulse alpha only — radius pulse was thrashing soft-aura shaders.
     final pulse = 0.85 + 0.15 * sin(_t * 1.8 + index);
     final night = DayCycle.darkness(DayCycle.time.value);
     final core = (0.18 + 0.16 * night) * pulse;
-    final r = 14.0 + 6.0 * night + 1.5 * sin(_t * 2.1 + index);
+    final r = 14.0 + 6.0 * night;
     paintSoftAura(
       canvas,
       Offset(size.x / 2, size.y * 0.55),
@@ -123,7 +124,7 @@ class FriendshipMonolith extends GameComponent {
     final pulse = 0.88 + 0.12 * sin(_t * 1.4);
     final night = DayCycle.darkness(DayCycle.time.value);
     final core = (0.22 + 0.2 * night) * pulse;
-    final r = 22.0 + 10.0 * night + 2.0 * sin(_t * 1.7);
+    final r = 22.0 + 10.0 * night;
     // Match the monolith's purple crystal inset (existing hard-pixel art).
     paintSoftAura(
       canvas,
