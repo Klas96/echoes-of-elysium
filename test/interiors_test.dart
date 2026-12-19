@@ -207,6 +207,16 @@ void main() {
       expect(r.solid(5, 2), isTrue, reason: 'shelf wall');
     });
 
+    test('nearestFree escapes a solid desk tile (EOE-148)', () {
+      final r = _room('archive_library');
+      expect(r.solid(5, 3), isTrue);
+      final free = r.nearestFree(5, 3);
+      expect(free, isNotNull);
+      expect(r.solid(free!.$1, free.$2), isFalse);
+      // Prefer an adjacent floor cell, not a far warp.
+      expect((free.$1 - 5).abs() + (free.$2 - 3).abs(), lessThanOrEqualTo(2));
+    });
+
     test('noodle shop click-path walks around tables to the door', () {
       final r = _room('noodle_shop');
       final door = (r.door.x, r.door.y);

@@ -157,6 +157,29 @@ class RoomData {
       collision.any((r) => r.contains(tx, ty)) ||
       npcs.any((n) => n.tx == tx && n.ty == ty);
 
+  /// Closest non-solid tile to [(tx, ty)] (ring search). Null if none.
+  (int, int)? nearestFree(int tx, int ty) {
+    if (!solid(tx, ty)) return (tx, ty);
+    for (var r = 1; r <= 8; r++) {
+      (int, int)? best;
+      var bestD = 1 << 30;
+      for (var dy = -r; dy <= r; dy++) {
+        for (var dx = -r; dx <= r; dx++) {
+          if (dx.abs() != r && dy.abs() != r) continue;
+          final c = (tx + dx, ty + dy);
+          if (solid(c.$1, c.$2)) continue;
+          final d = dx * dx + dy * dy;
+          if (d < bestD) {
+            bestD = d;
+            best = c;
+          }
+        }
+      }
+      if (best != null) return best;
+    }
+    return null;
+  }
+
   /// Floor tiles reachable from [spawn] (4-neighbour flood fill).
   Set<(int, int)> reachable() {
     final seen = <(int, int)>{};

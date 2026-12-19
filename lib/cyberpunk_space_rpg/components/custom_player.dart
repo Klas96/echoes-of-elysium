@@ -375,6 +375,7 @@ class CustomPlayer extends SimplePlayer with BlockMovementCollision, InstantFaci
     wardCdLeft.value = 0;
     anchorCdLeft.value = 0;
     _phaseGhosts.clear();
+    _voidStuckT = 0;
     // Await warm so the first phone/web shot is not decode-on-play.
     await SfxManager().init();
     paint.filterQuality = FilterQuality.none;
@@ -442,6 +443,7 @@ class CustomPlayer extends SimplePlayer with BlockMovementCollision, InstantFaci
     if (!isRespawning) _reconcileKeyboardMovement();
     super.update(dt);
     _clampToMapBounds();
+    _tickVoidUnstuck(dt);
     _jog?.setSpeed(velocity.length, dt);
     // Throttle HUD notifier — cloning every frame rebuilt Flutter debug text.
     final prev = positionNotifier.value;
@@ -619,6 +621,9 @@ class CustomPlayer extends SimplePlayer with BlockMovementCollision, InstantFaci
     phaseCdLeft.value = _phaseCd;
     _phaseIframes = 0.16;
     _grace = max(_grace, 0.16);
+    // Dash probes are discrete — if the last clear step still left feet in
+    // a soft-wall / void cell, escape immediately (don't wait the debounce).
+    _unstuckFromVoid();
     positionNotifier.value = position.clone();
     _resumeAfterPhase(
       keyboard: resumeKeyboard,
@@ -693,15 +698,14 @@ class CustomPlayer extends SimplePlayer with BlockMovementCollision, InstantFaci
     return _aimDir();
   }
 
-  /// Feet-center of [newTopLeft] lands on a walkable path cell.
+  /// Feet-center of [newTopLeft] lands on a walkable path cell (not void).
   bool _dashClear(Vector2 newTopLeft) {
     final feet = newTopLeft +
         Vector2(
           (sizePlayer - feetWidth) / 2 + feetWidth / 2,
           feetTop + feetHeight / 2,
         );
-    final barriers = ClickPathfinder.barriersFor(gameRef);
-    return !barriers.contains(ClickPathfinder.cellOf(feet));
+    return !ClickPathfinder.isBlocked(gameRef, feet);
   }
 
   /// Cone burst — three piercing pulse bolts + slow. Button or Q.
@@ -875,6 +879,46 @@ class CustomPlayer extends SimplePlayer with BlockMovementCollision, InstantFaci
         ..x = x
         ..y = y;
     }
+  }
+
+  /// Debounce so wall-scrapes don't teleport; escape after a short embed in
+  /// solid / empty-ground / past-map void (EOE-148).
+  static const double _voidUnstuckAfter = 0.12;
+  double _voidStuckT = 0;
+
+  void _tickVoidUnstuck(double dt) {
+    if (!hasGameRef || !ClickPathfinder.hasGrid || isRespawning) {
+      _voidStuckT = 0;
+      return;
+    }
+    if (!ClickPathfinder.isBlocked(gameRef, _feetCenter)) {
+      _voidStuckT = 0;
+      return;
+    }
+    _voidStuckT += dt;
+    // Moving scrapes along soft walls debounce; a near-stop embed (true stuck
+    // / clamp-into-forest) escapes after one short frame.
+    final scraping = velocity.length > speed * 0.15;
+    final ready = scraping
+        ? _voidStuckT >= _voidUnstuckAfter
+        : _voidStuckT >= 0.03;
+    if (!ready) return;
+    _voidStuckT = 0;
+    _unstuckFromVoid();
+  }
+
+  /// If feet sit in a wall / empty ground / past-map void cell, slide to the
+  /// nearest walkable path cell. No-op when already free (one set lookup).
+  void _unstuckFromVoid() {
+    if (!hasGameRef || !ClickPathfinder.hasGrid) return;
+    final free = ClickPathfinder.unstuckFeet(gameRef, _feetCenter);
+    if (free == null) return;
+    position = free -
+        Vector2(
+          (sizePlayer - feetWidth) / 2 + feetWidth / 2,
+          feetTop + feetHeight / 2,
+        );
+    positionNotifier.value = position.clone();
   }
 
   /// Keep Bonfire's keyboard direction in lockstep with Flutter's pressed set.
