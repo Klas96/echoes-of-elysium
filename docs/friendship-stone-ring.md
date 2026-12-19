@@ -40,4 +40,4 @@ Gameplay objects `friendshipstone` (property `index` 0–5) and `friendshipmonol
 
 ## Runtime
 
-`FriendshipStone` / `FriendshipMonolith` load unlit via `NightTilesets.loadSprite`, listen to `Bonds.revision`, and swap to the lit sheet when bonded. `Quests.onCreatureBefriended()` runs from the befriend interact path (and again if the monolith is on-screen when the sixth friend lands).
+`FriendshipStone` / `FriendshipMonolith` load unlit day + night twins (`NightTilesets.loadSprite` / `loadNightTwin`), pick by `DayCycle`, and swap to the lit sheet when bonded. `Quests.onCreatureBefriended()` runs from the befriend interact path (and again if the monolith is on-screen when the sixth friend lands).

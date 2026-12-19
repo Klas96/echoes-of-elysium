@@ -103,6 +103,19 @@ class NightTilesets {
   static Future<Sprite> loadSprite(String dayPath) =>
       MapAssetsManager.getFutureSprite(dayPath);
 
+  /// Night twin for [dayPath] (must be in [pairs]).
+  ///
+  /// Uses [Sprite.load] so the sprite stays out of [MapAssetsManager.spriteCache]
+  /// — [apply] must not retarget it when swapping day sprites by image identity.
+  static Future<Sprite> loadNightTwin(String dayPath) async {
+    final nightPath = pairs[dayPath];
+    if (nightPath == null) {
+      throw ArgumentError('No night twin for $dayPath');
+    }
+    await Flame.images.load(nightPath);
+    return Sprite.load(nightPath);
+  }
+
   static Future<void> ensureLoaded() async {
     if (_loaded) return;
     for (final e in pairs.entries) {

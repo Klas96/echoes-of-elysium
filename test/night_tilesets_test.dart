@@ -32,6 +32,10 @@ void main() {
         NightTilesets.props.containsKey('obstacles/monolith.png'),
         isTrue,
       );
+      expect(
+        NightTilesets.props['obstacles/standing_stone.png'],
+        'obstacles/standing_stone_night.png',
+      );
     });
 
     test('swap follows DayCycle.isNight (nightfall / dawn)', () {

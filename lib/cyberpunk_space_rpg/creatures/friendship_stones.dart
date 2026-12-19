@@ -5,9 +5,10 @@
 ///
 /// Stone **0** (north, tile 27,16) = **glowmoth** (`creatureOrder[0]`).
 ///
-/// Unlit bases use [NightTilesets] (same path as rock_moss / buildings) — atlas
-/// `dynamicAbove` tiles stayed day-bright at night. Lit engraving sheets stay
-/// day-bright on purpose.
+/// Unlit bases use baked NightTilesets twins. We **select** the night sprite
+/// explicitly (not only rely on [NightTilesets.apply] image retarget) — Klas
+/// still saw day-bright satellites after #199 while the monolith night twin
+/// matched. Lit engraving sheets stay day-bright on purpose.
 library;
 
 import 'package:bonfire/bonfire.dart';
@@ -19,6 +20,7 @@ import '../game/night_tilesets.dart';
 import '../game/quests.dart';
 import 'bonds.dart';
 import 'creature_species.dart';
+import 'day_cycle.dart';
 import 'interaction.dart';
 
 /// Creature id for satellite [index] (`creatureOrder[index]`).
@@ -71,7 +73,8 @@ const friendshipMonolithLitAsset = 'obstacles/monolith_lit.png';
 class FriendshipStone extends GameDecorationWithCollision {
   final int index;
   bool _lit = false;
-  Sprite? _unlit;
+  Sprite? _day;
+  Sprite? _night;
   Sprite? _litSprite;
 
   /// From woods tileset tile 208 collision object.
@@ -94,38 +97,44 @@ class FriendshipStone extends GameDecorationWithCollision {
     paint.filterQuality = FilterQuality.none;
   }
 
+  /// Above any leftover atlas `dynamicAbove` stamps (same +2 as the old lit overlay).
   @override
   int get priority => LayerPriority.getComponentPriority(
-        (position.y + size.y * 0.92).floor(),
+        (position.y + size.y * 0.92).floor() + 2,
       );
 
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    _unlit = sprite;
+    await NightTilesets.ensureLoaded();
+    _day = sprite;
+    _night = await NightTilesets.loadNightTwin(friendshipStoneUnlitAsset);
     _litSprite = await Sprite.load(friendshipStoneLitAsset);
     NightTilesets.syncToCycle();
-    _syncLit();
+    _syncVisual();
   }
 
   @override
   void onMount() {
     super.onMount();
-    _syncLit();
-    Bonds.revision.addListener(_syncLit);
+    _syncVisual();
+    Bonds.revision.addListener(_syncVisual);
+    DayCycle.time.addListener(_syncVisual);
   }
 
   @override
   void onRemove() {
-    Bonds.revision.removeListener(_syncLit);
+    Bonds.revision.removeListener(_syncVisual);
+    DayCycle.time.removeListener(_syncVisual);
     super.onRemove();
   }
 
-  void _syncLit() {
-    final next = friendshipStoneLit(index);
-    _lit = next;
-    final nextSprite = _lit ? _litSprite : _unlit;
-    if (nextSprite != null) sprite = nextSprite;
+  void _syncVisual() {
+    _lit = friendshipStoneLit(index);
+    final next = _lit
+        ? _litSprite
+        : (NightTilesets.shouldBeNight() ? _night : _day);
+    if (next != null) sprite = next;
   }
 }
 
@@ -133,7 +142,8 @@ class FriendshipStone extends GameDecorationWithCollision {
 /// Interactable: cold-stone hint until lit; READ/TOUCH settles or re-reads lore.
 class FriendshipMonolith extends GameDecorationWithCollision with Interactable {
   bool _lit = false;
-  Sprite? _unlit;
+  Sprite? _day;
+  Sprite? _night;
   Sprite? _litSprite;
 
   /// Woods tiles 209 + 225 collision objects (top + bottom of the 1×2).
@@ -162,7 +172,7 @@ class FriendshipMonolith extends GameDecorationWithCollision with Interactable {
 
   @override
   int get priority => LayerPriority.getComponentPriority(
-        (position.y + size.y * 0.92).floor(),
+        (position.y + size.y * 0.92).floor() + 2,
       );
 
   @override
@@ -186,7 +196,7 @@ class FriendshipMonolith extends GameDecorationWithCollision with Interactable {
 
   @override
   void interact() {
-    _syncLit();
+    _syncVisual();
     if (!_lit) {
       GameToast.show(
         'FRIENDSHIP RING',
@@ -214,37 +224,42 @@ class FriendshipMonolith extends GameDecorationWithCollision with Interactable {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    _unlit = sprite;
+    await NightTilesets.ensureLoaded();
+    _day = sprite;
+    _night = await NightTilesets.loadNightTwin(friendshipMonolithUnlitAsset);
     _litSprite = await Sprite.load(friendshipMonolithLitAsset);
     NightTilesets.syncToCycle();
-    _syncLit();
+    _syncVisual();
   }
 
   @override
   void onMount() {
     super.onMount();
-    _syncLit();
+    _syncVisual();
     Bonds.revision.addListener(_onBonds);
+    DayCycle.time.addListener(_syncVisual);
   }
 
   @override
   void onRemove() {
     Bonds.revision.removeListener(_onBonds);
+    DayCycle.time.removeListener(_syncVisual);
     super.onRemove();
   }
 
   void _onBonds() {
     final wasLit = _lit;
-    _syncLit();
+    _syncVisual();
     // If the sixth friend was made while this marker is on-screen, settle
     // the quest even if the befriend call site forgot to notify Quests.
     if (!wasLit && _lit) Quests.onCreatureBefriended();
   }
 
-  void _syncLit() {
-    final next = friendshipMonolithLit();
-    _lit = next;
-    final nextSprite = _lit ? _litSprite : _unlit;
-    if (nextSprite != null) sprite = nextSprite;
+  void _syncVisual() {
+    _lit = friendshipMonolithLit();
+    final next = _lit
+        ? _litSprite
+        : (NightTilesets.shouldBeNight() ? _night : _day);
+    if (next != null) sprite = next;
   }
 }
