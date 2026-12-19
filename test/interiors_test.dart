@@ -15,6 +15,8 @@ import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/ui/shop_ui.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/interiors/room_actions.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/interiors/room_data.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/interiors/room_panel.dart';
+import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/region_gates.dart'
+    show woodsPondFragment;
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/interiors/room_scene.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/interiors/room_services.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/interiors/room_text.dart';
@@ -167,6 +169,22 @@ void main() {
       }
     });
 
+    // EOE-137: baked props tile 58 stayed visible after TAKE; shard is live-only.
+    test('pond grotto memory shard is not a baked props crystal', () {
+      const crystalTile = 58;
+      final r = _room('pond_grotto');
+      final frag = r.spots.singleWhere((s) => s.id == 'pond_fragment');
+      expect(frag.kind, 'clue');
+      for (final row in r.props) {
+        expect(row, isNot(contains(crystalTile)),
+            reason: 'CRYSTAL prop would persist after collect');
+      }
+      expect(woodsPondFragment, startsWith('world:fragment:'));
+      expect(SaveService.data.collected.contains(woodsPondFragment), isFalse);
+      SaveService.data.collected.add(woodsPondFragment);
+      expect(SaveService.data.collected.contains(woodsPondFragment), isTrue);
+    });
+
     test('tea house and noodle shop spawn just inside the door (#31 follow-up)', () {
       for (final id in ['tea_house', 'noodle_shop']) {
         final r = _room(id);
@@ -175,6 +193,28 @@ void main() {
         expect(r.door.contains(r.spawn.$1, r.spawn.$2 + 1), isFalse, reason: id);
         expect(r.door.contains(r.spawn.$1, r.spawn.$2 + 2), isTrue, reason: id);
       }
+    });
+
+    test('archive runner is walkable and clicks land on or cross it', () {
+      final r = _room('archive_library');
+      for (var x = 4; x <= 7; x++) {
+        expect(r.floor[5][x], 36, reason: 'archive runner');
+        expect(r.solid(x, 5), isFalse);
+        expect(r.path(r.spawn, (x, 5)).last, (x, 5), reason: 'no snap to a neighbour');
+      }
+      expect(r.path(r.spawn, (5, 4)), [(5, 7), (5, 6), (5, 5), (5, 4)]);
+      expect(r.solid(5, 3), isTrue, reason: 'reading desk');
+      expect(r.solid(5, 2), isTrue, reason: 'shelf wall');
+    });
+
+    test('nearestFree escapes a solid desk tile (EOE-148)', () {
+      final r = _room('archive_library');
+      expect(r.solid(5, 3), isTrue);
+      final free = r.nearestFree(5, 3);
+      expect(free, isNotNull);
+      expect(r.solid(free!.$1, free.$2), isFalse);
+      // Prefer an adjacent floor cell, not a far warp.
+      expect((free.$1 - 5).abs() + (free.$2 - 3).abs(), lessThanOrEqualTo(2));
     });
 
     test('noodle shop click-path walks around tables to the door', () {

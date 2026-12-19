@@ -27,7 +27,7 @@ class ExplosionEffect extends GameDecoration {
     if (_sprite == null) return;
     final opacity = (1.0 - _elapsed / _duration).clamp(0.0, 1.0);
     final scale = 0.6 + (_elapsed / _duration) * 0.8;
-    final paint = Paint()..color = const Color(0xFFFFFFFF).withOpacity(opacity);
+    final paint = Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: opacity);
     canvas.save();
     canvas.translate(size.x / 2, size.y / 2);
     canvas.scale(scale);

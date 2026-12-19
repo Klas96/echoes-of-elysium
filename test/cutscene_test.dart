@@ -6,6 +6,7 @@ import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/save_service.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/story_beats.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/ui/cutscene_player.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/ui/cutscenes.dart';
+import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/ui/video_cutscene.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,11 +59,15 @@ void main() {
       final s = _asset('awakening');
       expect(s.id, 'awakening');
       expect(s.size, const Size(1280, 720));
-      expect(s.panels, hasLength(5));
+      // VO panels 1–4, silent Nest video slot, then wreck finale + title.
+      expect(s.panels, hasLength(6));
       expect(s.panels.first.image, 'assets/cutscenes/awakening/awakening_p1.webp');
       expect(s.panels.first.from, const PanKey(1.0, 0.5, 0.5));
       expect(s.panels.first.to, const PanKey(1.08, 0.45, 0.5));
+      expect(s.panels.first.lines.single.text, startsWith('Elysium Colony'));
       expect(s.panels[1].lines.single.text, startsWith('Kaela Osei'));
+      expect(s.panels[3].lines.single.text, startsWith('Gaia?'));
+      expect(s.panels[4].lines, isEmpty); // silent videoBeat slot
       expect(s.speaker('N').narrator, isTrue);
       expect(s.speaker('GAIA').name, 'GAIA');
       expect(s.speaker('GAIA').color, const Color(0xFF00FF88));
@@ -74,15 +79,28 @@ void main() {
       expect(fx.amount(0), 0);
       expect(fx.amount(fx.start + fx.duration), closeTo(fx.strength, 1e-9));
 
-      final card = s.panels[4].titleCard!;
+      final card = s.panels[5].titleCard!;
       expect(card.text, 'ECHOES OF ELYSIUM');
       expect(card.position.dy, lessThan(0.4)); // upper sky
-      for (final p in s.panels.take(4)) {
+      for (final p in s.panels.take(5)) {
         expect(p.titleCard, isNull);
       }
       for (final p in s.panels) {
         expect(File(p.image).existsSync(), isTrue, reason: p.image);
       }
+
+      // Nest MP4 between second-to-last VO beat and wreck finale.
+      final beat = s.videoBeat!;
+      expect(beat.asset, 'assets/cutscenes/awakening/opening_nest.mp4');
+      expect(beat.webAsset, 'assets/cutscenes/awakening/opening_nest_web.mp4');
+      expect(File(beat.asset).existsSync(), isTrue);
+      expect(File(beat.webAsset!).existsSync(), isTrue);
+      expect(beat.assetForPlatform(forWeb: false), beat.asset);
+      expect(beat.assetForPlatform(forWeb: true), beat.webAsset);
+      expect(beat.replaceFrom, 4);
+      expect(beat.replaceTo, 5);
+      expect(s.slice(0, 4).panels, hasLength(4));
+      expect(s.slice(5, 6).panels.single.lines, isNotEmpty);
     });
 
     test('coalition.json parses, including the glow pulse shorthand', () {
@@ -127,7 +145,7 @@ void main() {
     });
 
     test('#27: mid-game and ending cutscenes use their own stills', () {
-      const panels = {'after_sentinel': 3, 'archive_ash': 3, 'ending_a': 5, 'ending_b': 3};
+      const panels = {'after_sentinel': 3, 'archive_ash': 3, 'ending_a': 9, 'ending_b': 3};
       for (final e in panels.entries) {
         final s = _asset(e.key);
         expect(s.panels, hasLength(e.value), reason: e.key);
@@ -135,6 +153,18 @@ void main() {
           expect(s.panels[i].image, 'assets/cutscenes/${e.key}/${e.key}_p${i + 1}.webp');
         }
       }
+      final endingA = _asset('ending_a');
+      final beat = endingA.videoBeat!;
+      expect(beat.asset, 'assets/cutscenes/ending_a/core_battle.mp4');
+      expect(beat.webAsset, 'assets/cutscenes/ending_a/core_battle_web.mp4');
+      expect(File(beat.asset).existsSync(), isTrue);
+      expect(File(beat.webAsset!).existsSync(), isTrue);
+      expect(beat.assetForPlatform(forWeb: false), beat.asset);
+      expect(beat.assetForPlatform(forWeb: true), beat.webAsset);
+      expect(beat.replaceFrom, 3);
+      expect(beat.replaceTo, 7);
+      expect(endingA.slice(0, 3).panels, hasLength(3));
+      expect(endingA.slice(7, 9).panels.last.image, endsWith('ending_a_p9.webp'));
       // Red pulse on the Sentinel's visor: a soft spot, not a mask.
       final visor = _asset('after_sentinel').panels[0].effects.single;
       expect(visor.type, 'pulse');
@@ -265,9 +295,9 @@ void main() {
       for (var i = 0; i < 30 * 120 && !p.isDone; i++) {
         p.tick(1 / 30);
         seen.add(p.panelIndex);
-        if (p.phase == CutscenePhase.title) expect(p.panelIndex, 4);
+        if (p.phase == CutscenePhase.title) expect(p.panelIndex, 5);
       }
-      expect(seen, {0, 1, 2, 3, 4});
+      expect(seen, {0, 1, 2, 3, 4, 5});
       expect(p.isDone, isTrue);
       expect(done, 1);
       run(p, 5);
@@ -276,7 +306,8 @@ void main() {
 
     test('taps reveal, then advance; skip fades out', () {
       final p = CutscenePlayback(_asset('awakening'));
-      run(p, 0.6); // first line has started typing
+      run(p, 0.6); // first VO line has started typing
+      expect(p.panelIndex, 0);
       expect(p.currentLine, isNotNull);
       expect(p.lineComplete, isFalse);
       p.advance();
@@ -297,7 +328,7 @@ void main() {
 
     test('a long line stretches the panel instead of being cut off', () {
       final s = _asset('awakening');
-      final long = s.panels[1];
+      final long = s.panels[1]; // Kaela Osei VO panel
       expect(CutscenePlayback.runtime(long), greaterThan(long.duration));
     });
   });
@@ -314,7 +345,8 @@ void main() {
         await tester.pumpWidget(MaterialApp(
             home: Scaffold(body: CutscenePlayer(playback: playback, onFinished: () {}))));
         await tester.pump();
-        for (final (panel, title) in const [(1, false), (2, false), (4, true)]) {
+        // VO panels 0..3, silent slot 4, wreck finale + title on 5.
+        for (final (panel, title) in const [(0, false), (1, false), (5, true)]) {
           playback.jumpTo(panel, title: title);
           await tester.pump();
           expect(tester.takeException(), isNull);
@@ -366,6 +398,44 @@ void main() {
       await tester.pump();
       expect(finished, isTrue);
     });
+
+    testWidgets('ending_a videoBeat falls back to WebP panels when forced', (tester) async {
+      tester.view.physicalSize = const Size(1280, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      var finished = false;
+      final scene = _asset('ending_a');
+      expect(scene.videoBeat, isNotNull);
+
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: CutsceneWithOptionalVideo(
+            scene: scene,
+            forceWebpFallback: true,
+            onFinished: () => finished = true,
+          ),
+        ),
+      ));
+      await tester.pump();
+      // Starts on illustrated pre-beat — never mounts the MP4 player.
+      expect(find.byType(VideoCutscenePlayer), findsNothing);
+      expect(find.byType(CutscenePlayer), findsOneWidget);
+      expect(finished, isFalse);
+
+      // Skip pre → fallback battle panels (still WebP, still no video).
+      for (var i = 0; i < 80 && find.text('SKIP  ▸▸').evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.tap(find.text('SKIP  ▸▸'));
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(finished, isFalse);
+      expect(find.byType(VideoCutscenePlayer), findsNothing);
+      expect(find.byType(CutscenePlayer), findsOneWidget);
+      // Drain CutscenePlayer's precache timeout so the binding stays clean.
+      await tester.pump(const Duration(seconds: 4));
+    });
   });
 
   group('story hooks', () {
@@ -379,8 +449,41 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(CutsceneScreen), findsOneWidget);
-      expect(find.byType(CutscenePlayer), findsOneWidget);
+      // EOE-130: awakening videoBeat mounts VideoCutscenePlayer (or WebP
+      // CutscenePlayer after init failure / force fallback).
+      expect(
+        find.byType(VideoCutscenePlayer).evaluate().isNotEmpty ||
+            find.byType(CutscenePlayer).evaluate().isNotEmpty ||
+            find.byType(CutsceneWithOptionalVideo).evaluate().isNotEmpty,
+        isTrue,
+      );
       expect(Cutscenes.seen(Cutscenes.awakening), isFalse);
+      await tester.pump(const Duration(seconds: 4)); // precache / video teardown
+    });
+
+    testWidgets('awakening videoBeat falls back to WebP panels when forced', (tester) async {
+      tester.view.physicalSize = const Size(1280, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      var finished = false;
+      final scene = _asset('awakening');
+      expect(scene.videoBeat, isNotNull);
+
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: CutsceneWithOptionalVideo(
+            scene: scene,
+            forceWebpFallback: true,
+            onFinished: () => finished = true,
+          ),
+        ),
+      ));
+      await tester.pump();
+      // forceWebpFallback + replaceFrom > 0 → pre stills first, never mounts MP4.
+      expect(find.byType(VideoCutscenePlayer), findsNothing);
+      expect(find.byType(CutscenePlayer), findsOneWidget);
+      expect(finished, isFalse);
+      await tester.pump(const Duration(seconds: 4));
     });
 
     test('seen flag round-trips through the save and "once" routes skip it', () async {

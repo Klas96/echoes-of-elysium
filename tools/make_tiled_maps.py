@@ -33,9 +33,12 @@ M2 (woods only): creature (species, radius in tiles, netted, gated), stump
 (the brookling's river pebble), stash
 (glimmer), moonflower (decor), glyph (glyph id), hidden (glimmer; brookling DIG),
 hiddenpath (brambles the vine fox's SCENT opens), boulder (2x2 tiles,
-pushX/pushY in tiles; needs the stone turtle's PUSH) and darkzone (a rect of
-darkness; the glowmoth's LIGHT reveals the glyph inside). Those optional
-ability gates only guard secrets (glyph, stash, hidden, creatures marked gated).
+pushX/pushY in tiles; needs the stone turtle's PUSH), darkzone (a rect of
+darkness; the glowmoth's LIGHT reveals the glyph inside), friendshipstone
+(index 0..5; soft aura when creatureOrder[index] is befriended) and
+friendshipmonolith (central ring stone; aura when all six friends are made).
+Those optional ability gates only guard secrets (glyph, stash, hidden,
+creatures marked gated).
 
 Main-route ability gates (brief-woods-befriend-gates): abilitygate objects with
 kind (grotto | bramble | boulder), gate (save id), ability, creature (species
@@ -335,6 +338,30 @@ class Level:
     def obj(self, obj, x, y, w, h, **props):
         self.objects.append(dict(name=obj, x=float(x), y=float(y), w=float(w), h=float(h), props=props))
 
+    def promote_props_to_objects(self, name):
+        """Lift 1×1 props-layer tiles into gameplay objects (standalone night sprites).
+
+        Used for `rock_moss`: atlas `dynamicAbove` still read day-bright for Klas;
+        objects load via NightTilesets like stump / buildings.
+        """
+        if name not in self.ts.props:
+            raise SystemExit(f"promote_props_to_objects: unknown prop {name}")
+        pw, ph, grid = self.ts.props[name]
+        if pw != 1 or ph != 1:
+            raise SystemExit(f"promote_props_to_objects: only 1x1 props supported ({name} is {pw}x{ph})")
+        tid = grid[0][0]
+        n = 0
+        for y in range(self.H):
+            for x in range(self.W):
+                if int(self.props[y, x]) != tid:
+                    continue
+                self.props[y, x] = -1
+                self.obj(name, x * T, y * T, pw * T, ph * T)
+                n += 1
+        # Drop matching instances so lot-clear / roof-prop cleanup stays consistent.
+        self.instances = [(nm, ix, iy) for (nm, ix, iy) in self.instances if nm != name]
+        return n
+
     def stamp(self, name, x, y, layer=None):
         w, h, grid = self.ts.props[name]
         L = self.props if layer is None else layer
@@ -563,7 +590,10 @@ class Level:
             return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
         def floorless(o):
             # mapexit / entry sit on border openings punched after clean_walls
-            return o["name"] in ("darkzone", "ambient", "light", "mapexit") or (
+            # friendshipstone / friendshipmonolith are the ring props themselves
+            # (NightTilesets sprites + hitboxes; no atlas tiles under them)
+            return o["name"] in ("darkzone", "ambient", "light", "mapexit",
+                                 "friendshipstone", "friendshipmonolith") or (
                 o["name"] == "creature" and o["props"].get("species") in FLYING)
         for o in self.objects:
             if floorless(o): continue
@@ -590,7 +620,8 @@ class Level:
                 if not ok[y, x] or self.props[y, x] >= 0:
                     raise SystemExit(f"building {b['name']} sprite covers wall/prop at tile {x},{y}")
             for o in self.objects:
-                if o["name"] in ("ambient", "light"): continue    # overlays (chimney smoke, lamp glow)
+                if o["name"] in ("ambient", "light", "friendshipstone", "friendshipmonolith"):
+                    continue    # overlays (chimney smoke, lamp glow, stone auras)
                 if overlap(spr, (o["x"], o["y"], o["w"], o["h"])):
                     raise SystemExit(f"building {b['name']} overlaps {o['name']} {o['props']}")
             for (n2, s2) in sprites:
@@ -699,7 +730,7 @@ class Level:
                 raise SystemExit(f"{g['name']} at {g['x']},{g['y']} guards no secret")
         for o in objs:
             if o["name"] in ("drone", "sentinel", "darkzone", "boulder", "hiddenpath", "ambient", "light",
-                             "abilitygate"):
+                             "abilitygate", "friendshipstone", "friendshipmonolith"):
                 continue
             if o["name"] == "creature" and o["props"]["species"] in FLYING: continue
             if secret(o): continue
@@ -809,10 +840,12 @@ class Level:
         """Gameplay overlays for static props that should feel alive (steam, embers)."""
         kinds = {
             "steam_vent": "steam",
+            "vent_stack": "steam",         # Canal Works grate (junkyard rename of steam_vent)
             "rooftop_vent": "steam",
             "crashed_ship": "smoke",       # the wreck still smoulders
             "campfire": "ember",
-            "energy_brazier": "ember",
+            # energy_brazier: cyan flame is baked into the tile; do not stack
+            # orange fire_loop on top (EOE-126 double-fire).
             "fountain": "mist",
         }
         for name, x, y in self.instances:
@@ -822,14 +855,14 @@ class Level:
             w, h, _ = self.ts.props[name]
             cx = (x + w / 2) * T
             cy = (y + h / 2) * T
-            # Top of the prop (vents vent upward; campfire/brazier glow above)
+            # Top of the prop (vents vent upward; campfire glow above)
             if name in self.EMITTERS:
                 px, py = self.EMITTERS[name]
                 cx, cy = x * T + px, y * T + py
             elif kind in ("steam", "smoke"):
                 cy = (y + 0.15 * h) * T
             elif kind == "ember":
-                # Bowl / brazier mouth (not the top rim — FX was floating behind).
+                # Campfire bowl mouth (not the top rim — FX was floating behind).
                 cy = (y + 0.42 * h) * T
             self.obj("ambient", cx - 12, cy - 12, 24, 24, kind=kind)
         # chimney / kitchen smoke: px from the building sprite top-left, at the
@@ -844,6 +877,10 @@ class Level:
     # emitter point (px from the prop's top-left) where the default above misses the art
     EMITTERS = {
         "crashed_ship": (52, 62),      # skiff fuselage ridge behind the canopy (#47); block top is empty air
+        # Grate mouth (~mid tile). Default 0.15*h sits in empty air above the plate
+        # after baked plume was stripped — plume base must kiss the lid.
+        "steam_vent": (16, 18),
+        "vent_stack": (16, 18),
     }
 
     CHIMNEYS = {
@@ -1450,12 +1487,10 @@ def map1():
         rect_carve(lv.keepout, x0, y0, x1, y1); rect_carve(lv.keepout_hard, x0, y0, x1, y1)
     for (fx, fy) in WOODS_RESERVED:
         disk_carve(lv.keepout, fx, fy, 1.4); disk_carve(lv.keepout_hard, fx, fy, 1.0)
-    # landmarks: the wreck at the crash, a standing-stone circle at the
+    # landmarks: the wreck at the crash, the friendship stone ring at the
     # crossroads (seen from every trail into it), Asha's tent, a radio dish
     # on the ridge, a signpost at each fork
-    for name, x, y in (("crashed_ship", 2, 4), ("campfire", 5, 11), ("monolith", 27, 19),
-                       ("standing_stone", 24, 17), ("standing_stone", 30, 17),
-                       ("standing_stone", 24, 22), ("standing_stone", 30, 22),
+    for name, x, y in (("crashed_ship", 2, 4), ("campfire", 5, 11),
                        ("tent", 26, 30), ("campfire", 21, 31), ("radio_dish", 30, 3),
                        ("signpost", 14, 10), ("signpost", 37, 21), ("signpost", 7, 31),
                        ("signpost", 33, 33), ("signpost", 45, 15),
@@ -1464,6 +1499,7 @@ def map1():
                        ("signpost", 62, 17), ("radio_dish", 63, 15),
                        ("signpost", 58, 27), ("signpost", 54, 35)):
         landmark(lv, name, x, y)
+    place_friendship_stone_ring(lv)
     # Decor: authored lanterns (colliding — random scatter can seal secret paths),
     # spaced forest wall, path-verge soft props, story-clearing vignettes.
     fringe = lv.fringe(wall)
@@ -1511,6 +1547,8 @@ def map1():
     lv.vignette(*P["oldroad"], [
         ("rock_moss", 1, 0), ("log", -1, 1), ("flowers", 0, -1),
     ])
+    # Standalone night twin (NightTilesets) — not atlas dynamicAbove.
+    lv.promote_props_to_objects("rock_moss")
     lv.building("ranger_cabin", 18, 2)
     # gameplay objects
     place(lv, "spawn", *P["spawn"])
@@ -1690,6 +1728,34 @@ def landmark(lv, name, x, y):
                 print("DRAFT:", msg); return
     lv.stamp(name, x, y)
     lv.keepout_hard[y:y + h, x:x + w] = True
+
+# Friendship stone ring at the woods crossroads (~27,20): six satellite
+# standing stones around one central monolith. Clockwise from north; index i
+# lights when creatureOrder[i] is befriended (runtime FriendshipStone).
+FRIENDSHIP_STONES = (
+    (27, 16, 0),  # N  — glowmoth
+    (30, 17, 1),  # NE — vinefox
+    (30, 22, 2),  # SE — stoneturtle
+    (27, 23, 3),  # S  — puffcap
+    (24, 22, 4),  # SW — brookling
+    (24, 17, 5),  # NW — hushdeer
+)
+FRIENDSHIP_MONOLITH = (27, 19)
+
+def place_friendship_stone_ring(lv):
+    """Emit ring gameplay objects (art via NightTilesets — not atlas stamps).
+
+    Atlas `dynamicAbove` standing_stone / monolith stayed day-bright at night
+    (same gap as rock_moss). FriendshipStone / FriendshipMonolith draw the
+    standalone unlit twins + lit engraving overlays.
+    """
+    mx, my = FRIENDSHIP_MONOLITH
+    mw, mh, _ = lv.ts.props["monolith"]
+    lv.keepout_hard[my:my + mh, mx:mx + mw] = True
+    lv.obj("friendshipmonolith", mx * T, my * T, mw * T, mh * T)
+    for tx, ty, idx in FRIENDSHIP_STONES:
+        lv.keepout_hard[ty:ty + 1, tx:tx + 1] = True
+        lv.obj("friendshipstone", tx * T, ty * T, T, T, index=int(idx))
 
 def creature(lv, species, tx, ty, radius, **props):
     place(lv, "creature", tx, ty, species=species, radius=float(radius), **props)

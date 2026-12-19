@@ -18,6 +18,11 @@ class Cutscene {
   final List<CutscenePanel> panels;
   final Map<String, CutsceneSpeaker> speakers;
 
+  /// Optional mid-scene MP4 (e.g. Ending A Core battle). When present, the
+  /// player tries [CutsceneVideoBeat.asset] after [replaceFrom] and skips
+  /// [replaceFrom]..[replaceTo] on success; those panels remain as WebP fallback.
+  final CutsceneVideoBeat? videoBeat;
+
   const Cutscene({
     required this.id,
     this.title = '',
@@ -25,7 +30,25 @@ class Cutscene {
     this.crossfade = 0.8,
     required this.panels,
     this.speakers = const {},
+    this.videoBeat,
   });
+
+  /// A contiguous panel slice for sequenced playback (no nested [videoBeat]).
+  Cutscene slice(int from, int to) {
+    final a = from.clamp(0, panels.length);
+    final b = to.clamp(a, panels.length);
+    if (a >= b) {
+      throw RangeError('Cutscene.slice empty: $from..$to (len ${panels.length})');
+    }
+    return Cutscene(
+      id: id,
+      title: title,
+      size: size,
+      crossfade: crossfade,
+      panels: panels.sublist(a, b),
+      speakers: speakers,
+    );
+  }
 
   double get aspectRatio => size.width / size.height;
 
@@ -95,6 +118,7 @@ class Cutscene {
       crossfade: _num(j['crossfade'], 0.8).clamp(0.0, 5.0).toDouble(),
       panels: panels,
       speakers: speakers,
+      videoBeat: CutsceneVideoBeat.fromJson(j['videoBeat'], basePath: basePath, panelCount: panels.length),
     );
   }
 
@@ -114,6 +138,62 @@ class Cutscene {
           for (final e in p.effects)
             if (e.mask != null) e.mask!
       ];
+}
+
+/// Mid-cutscene video that replaces a run of still panels when it plays.
+class CutsceneVideoBeat {
+  /// Default / mobile asset path (`assets/cutscenes/.../file.mp4`).
+  final String asset;
+
+  /// Optional higher-quality web asset; used when [assetForPlatform] is asked
+  /// for web (browsers tolerate a larger download than phones).
+  final String? webAsset;
+
+  /// Inclusive 0-based panel index where the video is inserted (replaces from here).
+  final int replaceFrom;
+
+  /// Exclusive 0-based end of the replaced panel run.
+  final int replaceTo;
+
+  const CutsceneVideoBeat({
+    required this.asset,
+    this.webAsset,
+    required this.replaceFrom,
+    required this.replaceTo,
+  });
+
+  /// Mobile/default [asset], or [webAsset] when [forWeb] is true and set.
+  String assetForPlatform({required bool forWeb}) {
+    if (forWeb && webAsset != null && webAsset!.isNotEmpty) return webAsset!;
+    return asset;
+  }
+
+  /// JSON: `{"file": "core_battle.mp4", "fileWeb": "core_battle_web.mp4",
+  /// "replacePanels": [4, 5, 6, 7]}` with 1-based panel numbers matching
+  /// `<id>_pN.webp` authoring. `fileWeb` / `webFile` / `assetWeb` are aliases.
+  static CutsceneVideoBeat? fromJson(Object? v, {String basePath = '', int panelCount = 0}) {
+    if (v is! Map) return null;
+    final file = v['file'] ?? v['asset'];
+    if (file is! String || file.trim().isEmpty) return null;
+    final web = v['fileWeb'] ?? v['webFile'] ?? v['assetWeb'];
+    final raw = v['replacePanels'];
+    if (raw is! List || raw.isEmpty) return null;
+    final ones = <int>[];
+    for (final e in raw) {
+      if (e is num) ones.add(e.round());
+    }
+    if (ones.isEmpty) return null;
+    ones.sort();
+    final from = ones.first - 1;
+    final to = ones.last;
+    if (from < 0 || to > panelCount || from >= to) return null;
+    return CutsceneVideoBeat(
+      asset: resolvePath(basePath, file.trim()),
+      webAsset: web is String && web.trim().isNotEmpty ? resolvePath(basePath, web.trim()) : null,
+      replaceFrom: from,
+      replaceTo: to,
+    );
+  }
 }
 
 class CutsceneSpeaker {

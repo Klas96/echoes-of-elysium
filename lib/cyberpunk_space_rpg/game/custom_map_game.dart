@@ -31,6 +31,7 @@ import '../creatures/creature_components.dart';
 import '../creatures/creature_species.dart';
 import '../creatures/day_cycle.dart';
 import '../creatures/examine.dart';
+import '../creatures/friendship_stones.dart';
 import '../creatures/gate_components.dart';
 import '../creatures/gates.dart';
 import '../creatures/region_gates.dart';
@@ -231,6 +232,11 @@ NpcDialogue _ashaDialogue() {
   final woodsGoalLine = [
     if (GameState.level == 1 && !GameState.portalUnlocked.value && !Gates.allOpen('woods')) woodsGoal.goalLine,
   ];
+  final ringDone = Quests.status('friendship_ring') == QuestStatus.turnedIn;
+  final ringLine = [
+    if (ringDone)
+      'You woke the crossroads ring. That kinship charm is the woods saying thank you — keep it close.',
+  ];
   return NpcDialogue(
     name: 'ASHA  ·  EX-UEC',
     color: const Color(0xFFFFAA00),
@@ -239,12 +245,14 @@ NpcDialogue _ashaDialogue() {
             'You\'ve got the override. Find a UEC field terminal if you want the real Station Seven orders.',
             'I\'m still watching. Trust Gaia if you must — but keep your eyes open.',
             ...woodsGoalLine,
+            ...ringLine,
           ]
         : [
             'Keep moving. Name\'s Asha — ex-UEC. I deserted after they ordered me to erase a "sympathetic" AI on Station Seven.',
             'Three hundred colonists went dark when that lattice woke. Voss still carries their names. That\'s why he hunts Gaia.',
             'I kept one UEC override key. If Gaia turns out to be a lie, I can still cut her signal. Don\'t make me use it.',
             ...woodsGoalLine,
+            ...ringLine,
           ],
     voicePaths: hasKey
         ? const [
@@ -617,7 +625,7 @@ NpcDialogue _miraDialogue() {
 NpcDialogue _eliasDialogue() {
   return NpcDialogue(
     name: 'ELIAS  ·  JUNK VENDOR',
-    color: const Color(0xFFB8C48A),
+    color: const Color(0xFF5B9CFF),
     lines: const [
       'Canal Works eats what the City throws west. I keep the pile honest.',
       'Got drone guts or scrap you do not want? Sell it — or trash it onto my heap and I will sell it back later.',
@@ -920,6 +928,13 @@ Map<String, ObjectBuilder> _mapObjects(String mapId) => {
             // The city's rooftop vents breathe neon-cyan steam.
             cyan: mapId == 'world2',
           ),
+      // Crossroads friendship ring (woods): soft auras over standing stones.
+      'friendshipstone': (p) => FriendshipStone(
+            p.position,
+            p.size,
+            index: _numProp(p, 'index', 0).round(),
+          ),
+      'friendshipmonolith': (p) => FriendshipMonolith(p.position, p.size),
       'sentinel': (p) => SaveService.data.flag('sentinelDefeated')
           ? _Gone()
           : SentinelDrone(p.position, onDefeated: StoryBeats.onSentinelDefeated),
@@ -948,6 +963,7 @@ Map<String, ObjectBuilder> _mapObjects(String mapId) => {
       // Main-route ability gates (brief-woods-befriend-gates)
       'abilitygate': (p) => buildAbilityGate((p.others['gate'] ?? '').toString(), p.position, p.size) ?? _Gone(),
       'stump': (p) => SweetrootStump(p.position, p.size),
+      'rock_moss': (p) => RockMoss(p.position, p.size),
       'sweetroot': (p) => SweetrootDrop(p.position),
       'pebble': (p) => RiverPebble(p.position, id: _pickupId(mapId, 'pebble', p)),
       'moonflower': (p) => Moonflower(p.position),
@@ -1494,6 +1510,14 @@ Future<bool> _confirmCoreActivation(BuildContext context) async {
 Future<void> _activateCoreRecord(BuildContext context) async {
   final nav = Navigator.of(context);
   SaveService.data.setFlag('completed');
+  // Ending A: Core battle (Gaia rewrites the swarm) then stand-down price —
+  // open-channel confession + resignation.
+  if (Memories.allFound) {
+    Adventure.setFlag('gaia_hacked_drones');
+    Adventure.discover('core_drone_hack');
+    Adventure.setFlag('voss_stood_down');
+    Adventure.discover('voss_resignation');
+  }
   await _leaveMap();
   final endingId = Memories.allFound ? Cutscenes.endingA : Cutscenes.endingB;
   nav.pushReplacement(Cutscenes.route(
@@ -2817,30 +2841,30 @@ class GameHudState extends State<GameHud> {
                 key: ValueKey('hud-banner'),
                 child: ZoneBanner(),
               );
-              // Fixed-width capsule bars. Do not wrap in IntrinsicWidth or
-              // put Expanded inside the bar — that fails layout and the
-              // whole top HUD (HP/XP) disappears.
+              // HP/XP tracks stretch with the chip column (see barCluster).
+              // Do not put Expanded *inside* the bar — that fails layout.
+              // Hard-pixel track — square corners, opaque ink, 1px rim.
+              // heightFactor: 1 is required — loose height collapses ColoredBox
+              // fill to 0px (empty track after #194).
               Widget statusBar({
                 required double fill,
                 required Color color,
               }) {
                 final h = HudLayout.statusBarHeight;
-                final r = h / 2;
                 return Container(
-                  width: 140,
+                  width: double.infinity,
                   height: h,
-                  decoration: BoxDecoration(
-                    color: Colors.black54,
-                    border: Border.all(color: Colors.white12),
-                    borderRadius: BorderRadius.circular(r),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(r),
-                    child: FractionallySizedBox(
-                      alignment: Alignment.centerLeft,
-                      widthFactor: fill.clamp(0, 1),
-                      child: ColoredBox(color: color),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF050814),
+                    border: Border.fromBorderSide(
+                      BorderSide(color: Color(0xFF1A2030), width: 1),
                     ),
+                  ),
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: fill.clamp(0.0, 1.0),
+                    heightFactor: 1.0,
+                    child: ColoredBox(color: color),
                   ),
                 );
               }
@@ -2938,33 +2962,45 @@ class GameHudState extends State<GameHud> {
                 },
               );
 
+              // Wide: fixed cluster width (shared by bars + chips). Portrait:
+              // Expanded fills the space beside the tracker. Avoid IntrinsicWidth
+              // (Wrap/Row intrinsic passes blew up the HUD — see #194 notes).
+              final clusterW = HudLayout.statusClusterWidth(screen);
               final chips = Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: CreatureHud(compact: HudLayout.compactChips(box.maxWidth)),
+                child: CreatureHud(
+                  // Icon/wrap chips inside the cluster so the button row fits
+                  // the same width the bars stretch to.
+                  compact: true,
+                ),
               );
 
-              // Landscape: pops beside HP; chips under bars in the left
-              // column (shares height with a tall tracker). Portrait: chips
-              // go *below* health+tracker — nesting Wrap in the left column
-              // gave it infinite width, one long chip row, and squeezed the
-              // tracker until TRACKER overflowed at 360px.
-              final statusBlock = wide
-                  ? Column(
+              final barCluster = Column(
+                key: const ValueKey('hud-bar-cluster'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  healthBlock,
+                  chips,
+                ],
+              );
+
+              final statusCluster = wide
+                  ? Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [healthBlock, popsBlock],
-                        ),
-                        chips,
+                        SizedBox(width: clusterW, child: barCluster),
+                        popsBlock,
                       ],
                     )
                   : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
-                      children: [healthBlock, popsBlock],
+                      children: [
+                        barCluster,
+                        popsBlock,
+                      ],
                     );
 
               return Column(
@@ -2973,27 +3009,23 @@ class GameHudState extends State<GameHud> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    statusBlock,
+                    if (wide)
+                      statusCluster
+                    else
+                      Expanded(child: statusCluster),
                     const SizedBox(width: 12),
                     if (wide) ...[
                       Expanded(child: banner),
                       const SizedBox(width: 12),
                     ],
-                    Expanded(
-                      flex: wide ? 0 : 1,
-                      child: Align(
-                        alignment: Alignment.topRight,
-                        child: KeyedSubtree(
-                          key: const ValueKey('hud-tracker'),
-                          child: _MissionTracker(
-                            maxWidth: trackerWidth,
-                            maxJobs: maxJobs,
-                          ),
-                        ),
+                    KeyedSubtree(
+                      key: const ValueKey('hud-tracker'),
+                      child: _MissionTracker(
+                        maxWidth: trackerWidth,
+                        maxJobs: maxJobs,
                       ),
                     ),
                   ]),
-                  if (!wide) Align(alignment: Alignment.centerLeft, child: chips),
                   const Align(alignment: Alignment.centerLeft, child: WellRestedChip()),
                   const Align(alignment: Alignment.centerLeft, child: MealChip()),
                   const SizedBox(height: 8),
@@ -3517,6 +3549,8 @@ class _VictoryScreen extends StatelessWidget {
             'who refused a winnable war, merged into Gaia so their dying sun could not erase them, '
             'and left the Core lock in a living mind (yours, rewritten when you were six).\n\n'
             '${Memories.endingVoss}\n\n'
+            'He does not walk away clean. The stand-down goes on open UEC record with his resignation. '
+            'Whatever Earth does next, the wipe stops because a commander burned his own name to stop it.\n\n'
             'Gaia exits caretaker lockdown under soft load. She will learn the colony\'s threat model — not overwrite it. Elysium stays online.'
         : 'You opened the Core — bright, but incomplete.\n\n'
             'Gaps remain. Voss still cannot tell "people who asked" from "lattice that kills." '

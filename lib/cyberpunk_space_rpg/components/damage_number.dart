@@ -36,14 +36,24 @@ class DamageNumber extends GameComponent {
       style == DamageNumberStyle.taken ? '-$amount' : '$amount';
 
   /// Adds a number at [at] (world px, usually the top centre of the target).
-  static void spawn(GameComponent from, Vector2 at, int amount, DamageNumberStyle style) {
+  /// [killingBlow] bumps size so finishing hits read as confirmations.
+  static void spawn(
+    GameComponent from,
+    Vector2 at,
+    int amount,
+    DamageNumberStyle style, {
+    bool killingBlow = false,
+  }) {
     if (amount <= 0 || !from.isMounted) return;
     final rested = style == DamageNumberStyle.dealt && WellRested.active;
+    final base = style == DamageNumberStyle.taken ? 9.0 : 10.0;
     final tp = TextPainter(
       text: TextSpan(
         text: textFor(amount, style),
-        style: MmoFeedback.popStyle(colorFor(style, rested: rested),
-            fontSize: style == DamageNumberStyle.taken ? 9 : 10),
+        style: MmoFeedback.popStyle(
+          colorFor(style, rested: rested),
+          fontSize: killingBlow ? base + 3 : base,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();

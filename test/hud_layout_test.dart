@@ -1,4 +1,5 @@
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/interiors/room_services.dart';
+import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/components/custom_player.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/components/npc_character.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/bonds.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/day_cycle.dart';
@@ -6,6 +7,7 @@ import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/interaction.da
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/journal_ui.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/custom_map_game.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/game_state.dart';
+import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/progression.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/quests.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/save_service.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/well_rested.dart';
@@ -141,6 +143,11 @@ void main() {
     expect(HudLayout.compactChips(915 - 24), isFalse);
   });
 
+  test('status cluster width beats the old 140px stub', () {
+    expect(HudLayout.statusClusterWidth(const Size(915, 412)), greaterThan(140));
+    expect(HudLayout.statusClusterWidth(const Size(1440, 900)), lessThanOrEqualTo(280));
+  });
+
   test('ability bar pins to bottom on phone / narrow', () {
     // Tests default to Android (isTouch).
     expect(HudLayout.abilityBottom(const Size(412, 915)), 0);
@@ -188,5 +195,53 @@ void main() {
       tester.getRect(find.byKey(const ValueKey('hud-tracker'))).height,
       closeTo(expanded.height, 1),
     );
+  });
+
+  testWidgets('HP and XP status fills paint inside the track (not empty)',
+      (tester) async {
+    // Regression for #194: Align + FractionallySizedBox without heightFactor
+    // collapsed ColoredBox fill to 0px so bars looked empty.
+    await pumpHud(tester, const Size(412, 915));
+    // busyState resets save — set HP/XP after pump so fill > 0.
+    CustomPlayer.healthNotifier.value = CustomPlayer.maxHealth;
+    SaveService.data.xp = 25;
+    Progression.revision.value++;
+    await tester.pump();
+    expect(Progression.xpProgress, greaterThan(0));
+
+    final health = find.byKey(const ValueKey('hud-health'));
+    expect(health, findsOneWidget);
+
+    final fills = find.descendant(of: health, matching: find.byType(ColoredBox));
+    // Track is BoxDecoration (not ColoredBox); fill strips are ColoredBox.
+    expect(fills.evaluate().length, greaterThanOrEqualTo(2));
+
+    final minH = HudLayout.statusBarHeight - 2; // inner height under 1px border
+    for (final el in fills.evaluate()) {
+      final r = tester.getRect(find.byWidget(el.widget).first);
+      expect(r.height, greaterThanOrEqualTo(minH - 0.5),
+          reason: 'status fill height collapsed: $r');
+      expect(r.width, greaterThan(8), reason: 'status fill width empty: $r');
+    }
+  });
+
+  testWidgets('HP/XP tracks match the chip button row width', (tester) async {
+    await pumpHud(tester, const Size(412, 915));
+    CustomPlayer.healthNotifier.value = CustomPlayer.maxHealth;
+    SaveService.data.xp = 25;
+    Progression.revision.value++;
+    await tester.pump();
+
+    final cluster = tester.getRect(find.byKey(const ValueKey('hud-bar-cluster')));
+    final chips = tester.getRect(find.byKey(const ValueKey('hud-chips')));
+    final health = find.byKey(const ValueKey('hud-health'));
+    final fills = find.descendant(of: health, matching: find.byType(ColoredBox));
+    expect(fills, findsWidgets);
+    final hpFill = tester.getRect(find.byWidget(fills.evaluate().first.widget));
+    // Portrait: bars + chip slot share the Expanded column beside the tracker.
+    expect(cluster.width, closeTo(chips.width, 1.0));
+    expect(hpFill.width, greaterThan(140),
+        reason: 'bars should stretch past the old 140px stub');
+    expect(hpFill.width, closeTo(chips.width - 2, 2.0));
   });
 }

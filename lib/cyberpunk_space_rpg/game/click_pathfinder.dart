@@ -100,20 +100,29 @@ class ClickPathfinder {
     }
 
     final blocked = <(int, int)>{};
+    // Ground cells with no tile (gid 0) are camera void — seal them so WASD
+    // / dash / click-path cannot enter empty map holes.
+    final voidGround = <(int, int)>{};
     for (final layer in (data['layers'] as List? ?? const [])) {
       if (layer is! Map || layer['type'] != 'tilelayer') continue;
       final grid = layer['data'];
       if (grid is! List) continue;
-      final isProps = layer['name'] == 'props';
+      final name = layer['name']?.toString() ?? '';
+      final isProps = name == 'props';
+      final isGround = name == 'ground';
       final lw = (layer['width'] as num?)?.toInt() ?? mw;
       for (var i = 0; i < grid.length; i++) {
         final gid = (grid[i] as num?)?.toInt() ?? 0;
         // Clear flip flags (Tiled high bits).
         final clean = gid & 0x1FFFFFFF;
-        final entry = coll[clean];
-        if (entry == null) continue;
         final tx = i % lw;
         final ty = i ~/ lw;
+        if (isGround && clean == 0) {
+          voidGround.add((tx, ty));
+          continue;
+        }
+        final entry = coll[clean];
+        if (entry == null) continue;
         final ox = tx * tw;
         final oy = ty * th;
         final tileBounds = Rect.fromLTWH(ox, oy, tw, th);
@@ -129,6 +138,9 @@ class ClickPathfinder {
           _rasterizeRect(world, blocked);
         }
       }
+    }
+    for (final (tx, ty) in voidGround) {
+      _rasterizeRect(Rect.fromLTWH(tx * tw, ty * th, tw, th), blocked);
     }
     _tileBarriers = blocked;
   }
@@ -211,9 +223,49 @@ class ClickPathfinder {
 
   static (int, int) cellOf(Vector2 world) => _clampCell(_cellOf(world));
 
+  /// True when [world] (usually feet center) sits on a solid path cell, or
+  /// outside the primed grid entirely (camera void past the map).
+  static bool isBlocked(BonfireGameInterface game, Vector2 world) {
+    if (!hasGrid) {
+      if (_cols <= 0) _ensureTileCache(game.map);
+      if (!hasGrid) return false;
+    }
+    final raw = _cellOf(world);
+    if (raw.$1 < 0 ||
+        raw.$2 < 0 ||
+        raw.$1 >= _cols ||
+        raw.$2 >= _rows) {
+      return true;
+    }
+    return barriersFor(game).contains(raw);
+  }
+
+  /// If [feet] is inside a wall / void cell, return a nearby walkable world
+  /// point for those feet (cell center, wall-nudged). Null when already free
+  /// or no free cell exists. Cheap: set lookup + small ring BFS.
+  static Vector2? unstuckFeet(BonfireGameInterface game, Vector2 feet) {
+    if (!hasGrid) {
+      if (_cols <= 0) _ensureTileCache(game.map);
+      if (!hasGrid) return null;
+    }
+    final barriers = barriersFor(game);
+    final raw = _cellOf(feet);
+    final outOfMap = raw.$1 < 0 ||
+        raw.$2 < 0 ||
+        raw.$1 >= _cols ||
+        raw.$2 >= _rows;
+    final cell = _clampCell(raw);
+    if (!outOfMap && !barriers.contains(cell)) return null;
+    final free = _nearestWalkable(cell, barriers, preferNear: feet);
+    if (free == null) return null;
+    return _worldCenterAwayFromWalls(free, barriers);
+  }
+
   /// Tile walls are cached; stones/gates are re-scanned every click so a
   /// boulder that finished [onLoad] after the first path is never missing
   /// (a Bonds.revision-only cache let paths tunnel through the nook rock).
+  /// EOE-118's 250 ms snapshot + Set.copy added cost on every chase repath
+  /// (0.7s > TTL) without a wired invalidate — reverted in EOE-119.
   static Set<(int, int)> _combinedBarriers(BonfireGameInterface game) {
     final barriers = _scratchBarriers
       ..clear()
@@ -231,6 +283,8 @@ class ClickPathfinder {
     (int, int) end,
   ) {
     final n = _cols * _rows;
+    // Fresh List.filled — EOE-118 reuse + Dart for-loop refill of ~15k cells
+    // was not a win for click/chase hitches (EOE-119).
     final gScore = List<double>.filled(n, double.infinity);
     final cameFrom = List<int>.filled(n, -1);
     final closed = List<bool>.filled(n, false);

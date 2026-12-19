@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 
 import '../creatures/bonds.dart';
 import '../game/game_debug.dart';
+import '../game/night_tilesets.dart';
 import '../game/progression.dart';
 import '../game/quests.dart';
 import '../game/save_service.dart';
 import '../ui/mmo_feedback.dart';
 import 'damage_number.dart';
 import 'explosion_effect.dart';
+import 'pixel_combat_draw.dart';
 import 'uec_drone.dart';
 
 /// Tiled object **`dronespawn`**: the object's rectangle is the spawn area
@@ -89,7 +91,8 @@ class DroneSpawnPoint extends GameDecoration {
   Future<void> onLoad() async {
     active.add(this);
     try {
-      _sprite = await Sprite.load(_style.spritePath);
+      _sprite = await NightTilesets.loadSprite(_style.spritePath);
+      NightTilesets.syncToCycle();
     } catch (_) {
       _sprite = null;
     }
@@ -236,14 +239,16 @@ class DroneSpawnPoint extends GameDecoration {
       style.paintGlyph(canvas, pad.center, glow);
     }
 
-    // HP bar above pad when damaged.
+    // HP bar above pad when damaged — hard pixels, no soft alpha track.
     if (_hp < maxHp) {
-      final bar = Rect.fromLTWH(pad.left, pad.top - 7, pad.width, 3);
-      canvas.drawRect(bar, Paint()..color = const Color(0x88000000));
-      canvas.drawRect(
-        Rect.fromLTWH(bar.left, bar.top, bar.width * hpT, bar.height),
-        Paint()
-          ..color = hpT > 0.4 ? accent : const Color(0xFFFF3344),
+      PixelCombatDraw.bar(
+        canvas,
+        x: pad.left,
+        y: pad.top - 7,
+        width: pad.width,
+        height: 3,
+        fillFraction: hpT,
+        fillColor: hpT > 0.4 ? accent : const Color(0xFFFF3344),
       );
     }
   }

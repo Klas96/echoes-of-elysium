@@ -17,8 +17,11 @@ Ambient prop loops (#33), played by `AmbientPropFx` by Tiled `ambient` kind,
 32x32 frames, metadata in the matching `.json` (frameWidth/frameHeight/frames/
 stepTime/loop), drawn with FilterQuality.none:
 
-- `steam_loop.png` (steam) and `steam_loop_cyan.png` (steam on the City map),
-- `smoke_loop.png` (smoke), `fire_loop.png` (ember / fire),
+- `steam_loop.png` (steam) and `steam_loop_cyan.png` (steam on the City map).
+  Vent plates (`steam_vent` / Canal Works `vent_stack`) are smoke-free; these
+  loops are the only plume. Base rows animate with the stem (no frozen puff).
+- `smoke_loop.png` (smoke), `fire_loop.png` (ember / fire on campfires only;
+  Core `energy_brazier` keeps its baked cyan flame — no orange overlay),
 - `mist_loop.png` (mist; one placement per prop, does not tile).
 
 A missing sheet falls back to the procedural wisps.

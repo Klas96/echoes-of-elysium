@@ -132,6 +132,8 @@ void main() {
   });
 
   test('playFootstep does stop → setVolume → play (not seek+resume)', () async {
+    // Single footstep MediaPlayer must not use shoot's unawaited stop→resume
+    // (EOE-119 regression after #175).
     await sfx.init();
     final foot = created.first;
     foot.calls.clear();

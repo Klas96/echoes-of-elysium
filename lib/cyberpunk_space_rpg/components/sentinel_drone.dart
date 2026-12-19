@@ -13,6 +13,7 @@ import 'damage_number.dart';
 import 'drone_bounds.dart';
 import 'enemy_bullet.dart';
 import 'explosion_effect.dart';
+import 'pixel_combat_draw.dart';
 import 'player_bullet.dart';
 import 'sentinel_arena.dart';
 import 'uec_drone.dart';
@@ -77,8 +78,10 @@ class SentinelDrone extends GameDecoration {
   bool get isHushed => _hushed > 0;
   double _slowT = 0;
   double _slowFactor = 0.45;
+  double _hitFlash = 0;
   double get _speedMult => _slowT > 0 ? _slowFactor : 1.0;
   final _auraPaint = Paint();
+  final _spritePaint = Paint()..filterQuality = FilterQuality.none;
 
   void applyHush(double seconds) {
     if (isDead || combatSuppressed) return;
@@ -388,11 +391,18 @@ class SentinelDrone extends GameDecoration {
     if (knockbackDir != null && knockbackDir.length2 > 1e-8) {
       _knockback = knockbackDir.normalized() * (70 * knockbackScale);
     }
+    _hitFlash = max(_hitFlash, 0.14);
     _health = (_health - amount).clamp(0, maxHealth);
+    final killing = _health <= 0;
     DamageNumber.spawn(
-        this, position + Vector2(size.x / 2, 0), amount, DamageNumberStyle.dealt);
+      this,
+      position + Vector2(size.x / 2, 0),
+      amount,
+      DamageNumberStyle.dealt,
+      killingBlow: killing,
+    );
     _setPhase(phaseForHpRatio(_health / maxHealth));
-    if (_health <= 0 && !_deathFired) {
+    if (killing && !_deathFired) {
       _deathFired = true;
       _clearAdds();
       SentinelArena.instance?.open();
@@ -525,6 +535,7 @@ class SentinelDrone extends GameDecoration {
     super.update(dt);
     _pulse += dt * 4.5;
     _meleeTimer = max(0, _meleeTimer - dt);
+    _hitFlash = max(0, _hitFlash - dt);
     _hushed = max(0, _hushed - dt);
     _slowT = max(0, _slowT - dt);
     _phaseFlash = max(0, _phaseFlash - dt);
@@ -626,11 +637,17 @@ class SentinelDrone extends GameDecoration {
 
     if (_sprite != null) {
       const s = spriteSize;
+      if (_hitFlash > 0) {
+        _spritePaint.colorFilter =
+            const ColorFilter.mode(Colors.white, BlendMode.srcATop);
+      } else {
+        _spritePaint.colorFilter = null;
+      }
       _sprite!.render(
         canvas,
         position: Vector2(cx - s / 2, cy - s / 2),
         size: Vector2.all(s),
-        overridePaint: Paint()..filterQuality = FilterQuality.none,
+        overridePaint: _spritePaint,
       );
     }
 
@@ -641,41 +658,42 @@ class SentinelDrone extends GameDecoration {
 
     _paintTelegraphs(canvas, cx, cy, col);
 
-    // Level + HP bar
+    // Level + HP bar — hard pixels (opaque track + 1px ink outline).
     const barW = 52.0, barH = 5.0;
     final barX = cx - barW / 2;
     final barY = cy - spriteSize / 2 - 8;
-    canvas.drawRect(
-        Rect.fromLTWH(barX, barY, barW, barH), Paint()..color = Colors.black54);
-    canvas.drawRect(
-        Rect.fromLTWH(
-            barX, barY, barW * (_health / maxHealth).clamp(0, 1), barH),
-        Paint()..color = col);
-    canvas.drawRect(
-        Rect.fromLTWH(barX, barY, barW, barH),
-        Paint()
-          ..color = col.withValues(alpha: 0.5)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.0);
+    PixelCombatDraw.bar(
+      canvas,
+      x: barX,
+      y: barY,
+      width: barW,
+      height: barH,
+      fillFraction: _health / maxHealth,
+      fillColor: col,
+      outline: col,
+    );
 
+    // Compact single-line boss tag (matches UEC drone footprint).
     final lvTp = TextPainter(
       text: TextSpan(
-        text: 'LV$enemyLevel  P$_phase',
+        text: 'LV$enemyLevel P$_phase',
         style: TextStyle(
           color: Colors.white.withValues(alpha: 0.95),
-          fontSize: 9,
-          fontWeight: FontWeight.w700,
+          fontSize: 7,
+          fontWeight: FontWeight.w800,
+          height: 1.0,
+          letterSpacing: 0.2,
           shadows: const [
             Shadow(
                 color: Colors.black87,
-                blurRadius: 2,
-                offset: Offset(0, 1)),
+                blurRadius: 0,
+                offset: Offset(1, 1)),
           ],
         ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    lvTp.paint(canvas, Offset(cx - lvTp.width / 2, barY - lvTp.height - 2));
+    lvTp.paint(canvas, Offset(cx - lvTp.width / 2, barY - lvTp.height - 1));
 
     if (GameDebug.isOn) {
       final tileX = (absolutePosition.x / 32).toStringAsFixed(0);

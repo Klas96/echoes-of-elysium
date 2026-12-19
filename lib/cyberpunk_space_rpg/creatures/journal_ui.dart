@@ -777,7 +777,12 @@ class _JournalPanelState extends State<_JournalPanel> {
           _tabs(),
           const SizedBox(height: 4),
           Wrap(spacing: 10, runSpacing: 0, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text('Befriended ${Bonds.befriendedCount}/${Bonds.total}', style: count),
+            Text(
+              Quests.status('friendship_ring') == QuestStatus.turnedIn
+                  ? 'Befriended ${Bonds.befriendedCount}/${Bonds.total} · ring complete'
+                  : 'Befriended ${Bonds.befriendedCount}/${Bonds.total}',
+              style: count,
+            ),
             Text('Memories ${Memories.progressLabel}', style: count),
             Text('Jobs $jobs · ${Quests.turnedInCount} done', style: count),
             Row(mainAxisSize: MainAxisSize.min, children: [

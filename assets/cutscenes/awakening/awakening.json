@@ -5,7 +5,12 @@
     1280,
     720
   ],
-  "note": "Images contain no text. Draw subtitles in the lower fifth; scale with cover/fit. Pans are gentle (Ken Burns), ~6-8 s per panel, 0.8 s crossfade.",
+  "note": "EOE-130: Nest opening MP4 sits between Kaela's reply (p4) and the wreck finale (p6). Silent panel 5 is the videoBeat slot (opening_nest.mp4 phone / opening_nest_web.mp4 browser); WebP fallback if video fails. Panels 1–4 and 6 keep text+VO. Images contain no text.",
+  "videoBeat": {
+    "file": "opening_nest.mp4",
+    "fileWeb": "opening_nest_web.mp4",
+    "replacePanels": [5]
+  },
   "panels": [
     {
       "image": "awakening_p1.webp",
@@ -95,6 +100,11 @@
           "voice": "audio/voices/cut_awakening_p4_l1.mp3"
         }
       ]
+    },
+    {
+      "image": "awakening_p5.webp",
+      "duration": 0.5,
+      "lines": []
     },
     {
       "image": "awakening_p5.webp",

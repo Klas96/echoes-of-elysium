@@ -23,7 +23,7 @@ illustration scale; she read as a figurine in a hall.
 | Tile | 32 px, hard pixels, nearest-neighbour |
 | Room | 12×8 by default; `tea_house` hub is 16×10 |
 | Door | 2 tiles wide, centred on the south wall. Mat is the south row; spawn is two tiles north of the mat (`door_x`, `H - 3`) |
-| Furniture | 1 tile (counter, table, chest, desk, crystal). Bed is 1×2, head then foot |
+| Furniture | 1 tile (counter, table, chest, desk). Bed is 1×2, head then foot. Pond grotto memory shard is runtime-only (`RoomMemoryFragment`), not a baked props crystal |
 
 Rebuild art and JSON together:
 
@@ -68,7 +68,7 @@ margin 0. Local id `n` is column `n % 16`, row `n ~/ 16`.
 | 14–15 | floor | doormat (archive / cabin). Walkable; stepping on it leaves |
 | 16–25 | floor | walls (N/S face): tea, tea window, noodle, neon, log, hearth, books, cave, map, drip |
 | 26–35 | floor | door jambs (tea, noodle, log, cave, books), left then right |
-| 36 | props | archive runner rug (walkable) |
+| 36 | floor | archive runner rug (walkable) |
 | 40–69 | props | counter, urn, pots, tin, table, cushion, bed, plant, screen, chest, draft desk, journal, note, lamp, crate, fridge, bowl, crystal, rock, logs, nightstand, stool, rug, cabin bed, lectern, glyph, barrel, fern |
 | 70–74 | floor | E/W side walls (tea, noodle, log, books, cave) |
 | 75–79 | floor | corner posts (same order) |

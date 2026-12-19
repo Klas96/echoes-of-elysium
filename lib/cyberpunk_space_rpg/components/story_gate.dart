@@ -7,6 +7,7 @@ import '../creatures/bonds.dart';
 import '../creatures/interaction.dart';
 import '../game/adventure.dart';
 import '../game/game_state.dart';
+import '../game/night_tilesets.dart';
 
 /// Aetherian lattice gate on the keyed ruins wing. Solid while sealed; once
 /// [openFlag] is set it swaps to the open frame (keystone seated, doorway
@@ -57,8 +58,9 @@ class StoryGate extends GameComponent {
   @override
   Future<void> onLoad() async {
     try {
-      _closed = await Sprite.load(closedPath);
-      _openSprite = await Sprite.load(openPath);
+      _closed = await NightTilesets.loadSprite(closedPath);
+      _openSprite = await NightTilesets.loadSprite(openPath);
+      NightTilesets.syncToCycle();
       final pulse = await Flame.images.load(pulsePath);
       // Frame 1 is the lit barrier; frame 0 matches the closed art.
       _pulseLit = Sprite(pulse,

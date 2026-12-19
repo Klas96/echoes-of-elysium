@@ -5,6 +5,8 @@ import 'package:bonfire/bonfire.dart';
 import 'package:flutter/material.dart';
 
 import '../audio/sfx_manager.dart';
+import '../game/night_tilesets.dart';
+import '../interiors/room_services.dart';
 import 'bonds.dart';
 import 'creature_components.dart';
 import 'creature_species.dart';
@@ -12,7 +14,6 @@ import 'day_cycle.dart';
 import 'gate_components.dart';
 import 'interaction.dart';
 import 'obstacle_masks.dart';
-import '../interiors/room_services.dart';
 
 /// Ability-gated obstacles and the small finds they guard (M2). All of them
 /// come from the Tiled 'gameplay' layer; art is in assets/images/obstacles/
@@ -93,9 +94,10 @@ class Boulder extends GameComponent with Interactable, PointOfInterest {
     await ObstacleMasks.ensureLoaded();
     _openT = pushed ? 1 : 0;
     _setColliders(pushed ? GateArt.boulderOpenColliders : GateArt.boulderClosedColliders);
-    _closed = await Sprite.load(GateArt.boulderClosed);
-    _open = await Sprite.load(GateArt.boulderOpen);
-    _groundSprite = await Sprite.load(GateArt.boulderOpenGround);
+    _closed = await NightTilesets.loadSprite(GateArt.boulderClosed);
+    _open = await NightTilesets.loadSprite(GateArt.boulderOpen);
+    _groundSprite = await NightTilesets.loadSprite(GateArt.boulderOpenGround);
+    NightTilesets.syncToCycle();
     _openT = pushed ? 1 : 0;
     _setColliders(pushed ? GateArt.boulderOpenColliders : GateArt.boulderClosedColliders);
     if (pushed) _mountGround();
@@ -316,7 +318,8 @@ class GlyphTablet extends GameComponent with Interactable {
 
   @override
   Future<void> onLoad() async {
-    _sprite = await Sprite.load('obstacles/glyph.png');
+    _sprite = await NightTilesets.loadSprite('obstacles/glyph.png');
+    NightTilesets.syncToCycle();
     return super.onLoad();
   }
 
@@ -395,7 +398,8 @@ class GlimmerStash extends GameComponent with Interactable {
       removeFromParent();
       return;
     }
-    _chest = await Sprite.load('obstacles/chest_plain.png');
+    _chest = await NightTilesets.loadSprite('obstacles/chest_plain.png');
+    NightTilesets.syncToCycle();
     final img = await Flame.images.load('obstacles/fetch_sparkle_anim.png');
     _spark = SpriteAnimation.fromFrameData(
         img, SpriteAnimationData.sequenced(amount: 4, stepTime: 1 / 6, textureSize: Vector2.all(16)));
@@ -552,8 +556,9 @@ class HiddenPath extends GameComponent with Interactable, PointOfInterest {
     // Solid before art awaits (add() needs gameRef — not safe in constructor).
     _open = revealed ? 1 : 0;
     _setColliders(revealed ? openColliders : closedColliders);
-    _closed = await Sprite.load('obstacles/bramble_closed.png');
-    _openSprite = await Sprite.load('obstacles/bramble_open.png');
+    _closed = await NightTilesets.loadSprite('obstacles/bramble_closed.png');
+    _openSprite = await NightTilesets.loadSprite('obstacles/bramble_open.png');
+    NightTilesets.syncToCycle();
     final motes = await Flame.images.load('obstacles/bramble_open_motes_anim.png');
     _motes = SpriteAnimation.fromFrameData(
             motes, SpriteAnimationData.sequenced(amount: 4, stepTime: 1 / 6, textureSize: Vector2.all(64)))
@@ -667,6 +672,41 @@ class HiddenPath extends GameComponent with Interactable, PointOfInterest {
   }
 }
 
+/// Mossy rock clutter (woods `rock_moss`). Standalone night twin via
+/// [NightTilesets] — was an atlas `dynamicAbove` tile that still read day-bright.
+class RockMoss extends GameDecorationWithCollision {
+  /// From woods tileset tile 189 collision object.
+  static const collider = Rect.fromLTWH(5, 5, 27, 27);
+
+  RockMoss(Vector2 position, [Vector2? size])
+      : super.withSprite(
+          sprite: NightTilesets.loadSprite('obstacles/rock_moss.png'),
+          position: position,
+          size: size ?? Vector2.all(32),
+          collisions: [
+            RectangleHitbox(
+              position: Vector2(collider.left, collider.top),
+              size: Vector2(collider.width, collider.height),
+              isSolid: true,
+              collisionType: CollisionType.passive,
+            ),
+          ],
+        ) {
+    paint.filterQuality = FilterQuality.none;
+  }
+
+  @override
+  int get priority => LayerPriority.getComponentPriority(
+        (position.y + size.y * 0.92).floor(),
+      );
+
+  @override
+  Future<void> onLoad() async {
+    await super.onLoad();
+    NightTilesets.syncToCycle();
+  }
+}
+
 /// Hollow stump scenery in the mossy hollow (sweetroot sits on grass nearby
 /// as [SweetrootDrop]). Only the trunk base collides.
 class SweetrootStump extends GameComponent with Interactable {
@@ -685,7 +725,8 @@ class SweetrootStump extends GameComponent with Interactable {
 
   @override
   Future<void> onLoad() async {
-    _plain = await Sprite.load('obstacles/sweetroot_stump_plain.png');
+    _plain = await NightTilesets.loadSprite('obstacles/sweetroot_stump_plain.png');
+    NightTilesets.syncToCycle();
     applyColliderRects([collider]);
     return super.onLoad();
   }

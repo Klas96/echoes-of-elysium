@@ -189,6 +189,15 @@ class Adventure {
   /// Extra victory paragraphs when key clues shaped the ending.
   static String get endingCoda {
     final parts = <String>[];
+    if (flag('voss_stood_down') || hasClue('voss_resignation')) {
+      parts.add(
+        'Voss\'s open-channel confession still hangs in the colony net: countermand, Core package, resignation. '
+        'The Nest will remember that a UEC commander chose a people over his clearance — and paid for it on the record.');
+    }
+    if (flag('gaia_hacked_drones') || hasClue('core_drone_hack')) {
+      parts.add(
+        'Before the stand-down, his swarm still answered the wipe. Gaia took their code — and the Core kept its light.');
+    }
     if (readUecOrders) {
       parts.add(
         'The Station Seven orders stay on your slate — not as a weapon, but as proof that fear already wrote UEC policy once.');
@@ -262,6 +271,13 @@ class Adventure {
       where: 'Woods · Asha',
     ),
     ClueDef(
+      id: 'friendship_ring',
+      title: 'Circle of Friends',
+      body:
+          'Six standing stones and a central monolith at the woods crossroads. When every woods creature is a friend, the ring wakes and leaves a kinship charm — an Aetherian thank-you the forest still knows how to give.',
+      where: 'Woods · crossroads ring',
+    ),
+    ClueDef(
       id: 'override_key',
       title: 'Override Key Taken',
       body:
@@ -330,6 +346,22 @@ class Adventure {
       body:
           'He is not erasing history for sport. He is choosing the living over the dead — and he believes you will bury another colony.',
       where: 'City · Voss',
+    ),
+    ClueDef(
+      id: 'voss_resignation',
+      title: 'Open Channel · Voss',
+      body:
+          'UEC Command record: countermand of the Gaia wipe, Core evidence attached, commission resigned. '
+          'He chose a people over his clearance — and put both on the record, knowing Earth would try him for it.',
+      where: 'Core · Ending A',
+    ),
+    ClueDef(
+      id: 'core_drone_hack',
+      title: 'Core · Swarm Override',
+      body:
+          'At the Core, Voss\'s drones opened fire on the lattice. Gaia rewrote their code mid-volley — blue for red. '
+          'Only then did he order every unit to stand down.',
+      where: 'Core · Ending A',
     ),
     ClueDef(
       id: 'uec_orders',

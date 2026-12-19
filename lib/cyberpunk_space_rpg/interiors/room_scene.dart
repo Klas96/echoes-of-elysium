@@ -383,7 +383,10 @@ class _RoomScreenState extends State<RoomScreen> {
                 for (final l in room.lights) RoomGlow(room, l),
                 for (final s in _usableSpots(room)) RoomSpotComponent(room, s),
                 // Same purple crystal as overworld FragmentPickup (#58 look).
-                if (room.id == 'pond_grotto') RoomMemoryFragment(room),
+                // Not baked into props — hide/remove once collected (EOE-137).
+                if (room.id == 'pond_grotto' &&
+                    !SaveService.data.collected.contains(woodsPondFragment))
+                  RoomMemoryFragment(room),
                 InteractionManager(),
                 DayClock(),
               ],
@@ -578,6 +581,8 @@ class RoomPlayer extends SimplePlayer with BlockMovementCollision, InstantFacing
   final List<Vector2> _waypoints = [];
   int _wpIndex = 0;
   VoidCallback? _onArrive;
+  double _voidStuckT = 0;
+  static const double _voidUnstuckAfter = 0.12;
 
   /// Indoors Kaela — [GameInput] steers her when Bonfire loses focus.
   static RoomPlayer? current;
@@ -776,6 +781,21 @@ class RoomPlayer extends SimplePlayer with BlockMovementCollision, InstantFacing
     }
   }
 
+  /// Escape furniture / wall embeds after a short debounce (EOE-148).
+  void _tickVoidUnstuck(double dt) {
+    final (tx, ty) = tile;
+    if (!room.solid(tx, ty)) {
+      _voidStuckT = 0;
+      return;
+    }
+    _voidStuckT += dt;
+    if (_voidStuckT < _voidUnstuckAfter) return;
+    _voidStuckT = 0;
+    final free = room.nearestFree(tx, ty);
+    if (free == null) return;
+    position = _positionForTile(free);
+  }
+
   @override
   void update(double dt) {
     speed = baseSpeed * Meals.speedMultiplier;
@@ -786,7 +806,8 @@ class RoomPlayer extends SimplePlayer with BlockMovementCollision, InstantFacing
     }
     super.update(dt);
     _clampToRoomBounds();
-    _jog?.setSpeed(velocity.length);
+    _tickVoidUnstuck(dt);
+    _jog?.setSpeed(velocity.length, dt);
     Meals.tick(dt);
     final (tx, ty) = tile;
     final onMat = room.door.contains(tx, ty);
@@ -801,7 +822,7 @@ class RoomPlayer extends SimplePlayer with BlockMovementCollision, InstantFacing
       _step -= dt;
       if (_step <= 0) {
         SfxManager().playFootstep();
-        _step = 0.38;
+        _step = _jog?.footstepInterval ?? JogSheet.cycleDuration / 2;
       }
     } else {
       _step = 0;
@@ -915,11 +936,12 @@ class RoomGlow extends GameComponent {
 }
 
 /// Pond-grotto memory crystal — same purple [fragment.png] + halo as land
-/// [FragmentPickup], not the cyan tileset prop.
+/// [FragmentPickup]. Drawn live (not a baked props tile) so TAKE can remove it.
 class RoomMemoryFragment extends GameComponent {
   final RoomData room;
   Sprite? _sprite;
   double _pulse = 0;
+  bool _removed = false;
 
   RoomMemoryFragment(this.room) {
     final match = room.spots.where((s) => s.id == 'pond_fragment');
@@ -937,6 +959,11 @@ class RoomMemoryFragment extends GameComponent {
 
   @override
   Future<void> onLoad() async {
+    if (_taken) {
+      _removed = true;
+      removeFromParent();
+      return;
+    }
     try {
       _sprite = await Sprite.load('sprites/fragment.png');
     } catch (_) {
@@ -948,12 +975,18 @@ class RoomMemoryFragment extends GameComponent {
   @override
   void update(double dt) {
     super.update(dt);
-    if (!_taken) _pulse += dt * 3.5;
+    if (_removed) return;
+    if (_taken) {
+      _removed = true;
+      removeFromParent();
+      return;
+    }
+    _pulse += dt * 3.5;
   }
 
   @override
   void render(Canvas canvas) {
-    if (_taken) return;
+    if (_taken || _removed) return;
     final cx = size.x / 2;
     final cy = size.y / 2;
     final p = sin(_pulse);

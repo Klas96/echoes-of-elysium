@@ -18,6 +18,12 @@ import 'sfx_audio_port.dart';
 /// `play(AssetSource)`, which re-`setSource`s and `prepareAsync`s every shot
 /// (EOE-103 lag after #143). Never Dart `seek` (30s seekComplete hang).
 ///
+/// Footstep / damage / portal / chime / heal stay on a **single** MediaPlayer
+/// each and use awaited `play(AssetSource)`. EOE-118 tried shoot's unawaited
+/// stop→resume warm path on those singles; overlapping jog footsteps thrashed
+/// one player (shoot avoids that with a 4-slot pool) and made walk lag worse
+/// (EOE-119). Do not reintroduce single-player unawaited stop→resume.
+///
 /// VO reuses a warmed MediaPlayer on Android/iOS (stop→play chain; VO assets
 /// change per line so re-setSource is required). Dispose+recreate every line
 /// was a Linux/GStreamer workaround that left VO silent on phones (EOE-85).
