@@ -74,6 +74,49 @@ extension DroneKindParse on DroneKind {
       };
 }
 
+/// Frontal shield cone for [DroneKind.shield] — testable without Flame.
+///
+/// The arc faces Kaela with turn-rate lag so Phase/strafe behind still lands
+/// HP damage before the shield reorients.
+class FrontalShield {
+  FrontalShield._();
+
+  /// Half-angle from facing to cone edge (~100° → ~200° frontal coverage).
+  static const double halfAngleRad = 100 * pi / 180;
+
+  /// How fast the shield turns toward Kaela while aggro'd (rad/s).
+  static const double turnSpeedRad = 3.2;
+
+  /// True when a hit travelling along [impactDir] strikes within the frontal cone.
+  ///
+  /// [impactDir] is bullet velocity / knockaway from the attacker (toward the
+  /// drone). [facing] points from the drone toward its shield front (Kaela).
+  static bool absorbsHit({
+    required Vector2 facing,
+    required Vector2 impactDir,
+  }) {
+    if (facing.length2 < 1e-8 || impactDir.length2 < 1e-8) return true;
+    // Direction from drone toward the attacker.
+    final fromAttacker = -impactDir.normalized();
+    final face = facing.normalized();
+    final cosA = face.dot(fromAttacker).clamp(-1.0, 1.0);
+    return acos(cosA) <= halfAngleRad;
+  }
+
+  /// Rotate [current] toward [target] by at most [maxDelta] radians.
+  static double turnToward(double current, double target, double maxDelta) {
+    var delta = target - current;
+    while (delta > pi) {
+      delta -= 2 * pi;
+    }
+    while (delta < -pi) {
+      delta += 2 * pi;
+    }
+    if (delta.abs() <= maxDelta) return target;
+    return current + maxDelta * delta.sign;
+  }
+}
+
 /// Enemy levels: kind danger + map tier (woods soft → core hard).
 class EnemyLevels {
   EnemyLevels._();
@@ -247,11 +290,16 @@ class UECDrone extends GameDecoration {
   double _windupLeft = 0;
   /// Aim vector while winding (updated toward the player).
   Vector2 _windupAim = Vector2.zero();
+  /// Shield facing angle (radians, 0 = +X). Tracks Kaela with turn-rate lag.
+  double _shieldFacing = 0;
   bool get isDead => _health <= 0;
   int get maxHealth => _maxHp;
   bool get isHushed => _hushed > 0;
   bool get isWindingUp => _windupLeft > 0;
   double get _speedMult => _slowT > 0 ? _slowFactor : 1.0;
+  /// Current frontal-shield facing (unit vector). Exposed for tests / debug.
+  Vector2 get shieldFacingDir =>
+      Vector2(cos(_shieldFacing), sin(_shieldFacing));
 
   void applyHush(double seconds) {
     if (isDead) return;
@@ -307,17 +355,12 @@ class UECDrone extends GameDecoration {
         super(position: position, size: Vector2.all(stats.size)) {
     _health = _maxHp;
     _shield = _maxShield;
+    _shieldFacing = startAngle;
   }
 
   Sprite? _sprite;
   SpriteAnimationTicker? _hover;
   final _auraPaint = Paint();
-  final _shieldRing = Paint()
-    ..color = const Color(0xFF66CCFF)
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 2
-    ..isAntiAlias = false
-    ..strokeCap = StrokeCap.square;
   final _spritePaint = Paint()..filterQuality = FilterQuality.none;
   /// Cached compact name/level tag (`SCOUT LV2` / `LV2`).
   TextPainter? _tagTp;
@@ -377,7 +420,14 @@ class UECDrone extends GameDecoration {
       _applyKnockback(knockbackDir, scale: knockbackScale);
     }
     final top = position + Vector2(size.x / 2, 0);
-    if (_shield > 0) {
+    // Frontal cone only — rear/side shots skip the regenerating barrier.
+    final frontal = _shield > 0 &&
+        (knockbackDir == null ||
+            FrontalShield.absorbsHit(
+              facing: shieldFacingDir,
+              impactDir: knockbackDir,
+            ));
+    if (frontal) {
       final absorbed = min(_shield, amount);
       _shield -= absorbed;
       amount -= absorbed;
@@ -394,6 +444,24 @@ class UECDrone extends GameDecoration {
       amount,
       DamageNumberStyle.dealt,
       killingBlow: killing,
+    );
+  }
+
+  /// Debug / tests: force shield facing (radians) without waiting on turn lag.
+  void debugSetShieldFacing(double radians) {
+    _shieldFacing = radians;
+  }
+
+  void _tickShieldFacing(double dt, Vector2 toPlayer) {
+    if (kind != DroneKind.shield || _maxShield <= 0) return;
+    // Face Kaela while aggro'd; idle keeps last facing.
+    if (isHushed || _state == _DroneState.patrol) return;
+    if (toPlayer.length2 < 1e-6) return;
+    final target = atan2(toPlayer.y, toPlayer.x);
+    _shieldFacing = FrontalShield.turnToward(
+      _shieldFacing,
+      target,
+      FrontalShield.turnSpeedRad * dt,
     );
   }
 
@@ -512,6 +580,7 @@ class UECDrone extends GameDecoration {
         _act(dt, toPlayer, dist);
       }
     }
+    _tickShieldFacing(dt, toPlayer);
     _tickWindup(dt, toPlayer);
     if (_knockback.length2 > 0.25) {
       _move(_knockback * dt);
@@ -643,11 +712,23 @@ class UECDrone extends GameDecoration {
       paint: _auraPaint,
     );
 
-    // Shield ring
+    // Frontal shield arc (hard 1px) — phone-readable cone edges, not a full ring.
     if (_shield > 0) {
-      _shieldRing.color =
-          const Color(0xFF66CCFF).withValues(alpha: 0.35 + sin(_pulse) * 0.1);
-      canvas.drawCircle(Offset(cx, cy), r + 3, _shieldRing);
+      final pulseBright = 0.55 + sin(_pulse) * 0.2;
+      final arcCol = Color.lerp(
+        const Color(0xFF33AAFF),
+        const Color(0xFFAAEEFF),
+        pulseBright.clamp(0.0, 1.0),
+      )!;
+      PixelCombatDraw.shieldArc(
+        canvas,
+        center: Offset(cx, cy),
+        radius: r + 4,
+        facingAngle: _shieldFacing,
+        halfAngle: FrontalShield.halfAngleRad,
+        color: arcCol,
+        thickness: 1,
+      );
     }
 
     final sprite = _hover?.getSprite() ?? _sprite;
