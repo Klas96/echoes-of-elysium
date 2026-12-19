@@ -47,7 +47,7 @@ void main() {
     SaveService.data = SaveData();
   });
 
-  testWidgets('locked Lv3/5/7/9 notes share the same vertical center',
+  testWidgets('locked Lv2/5/7/9 notes share the same vertical center',
       (tester) async {
     await pumpAbilityHud(tester, level: 1);
     final ys = [
