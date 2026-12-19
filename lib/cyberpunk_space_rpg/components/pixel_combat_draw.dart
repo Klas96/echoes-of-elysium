@@ -110,6 +110,51 @@ class PixelCombatDraw {
     canvas.drawRect(tip, fill(color));
   }
 
+  /// Frontal shield arc: segmented 1px stroke + square end caps (phone-readable).
+  ///
+  /// [facingAngle] is radians (0 = +X). Arc spans `[facing - halfAngle, facing + halfAngle]`.
+  static void shieldArc(
+    Canvas canvas, {
+    required Offset center,
+    required double radius,
+    required double facingAngle,
+    required double halfAngle,
+    required Color color,
+    int thickness = 1,
+    int segments = 14,
+  }) {
+    final c = Offset(center.dx.roundToDouble(), center.dy.roundToDouble());
+    final r = math.max(2.0, radius.roundToDouble());
+    final start = facingAngle - halfAngle;
+    final span = halfAngle * 2;
+    final steps = math.max(4, segments);
+    final paint = stroke(color, width: thickness.toDouble());
+    Offset? prev;
+    Offset? first;
+    Offset? last;
+    for (var i = 0; i <= steps; i++) {
+      final t = i / steps;
+      final a = start + span * t;
+      final p = Offset(
+        (c.dx + math.cos(a) * r).roundToDouble(),
+        (c.dy + math.sin(a) * r).roundToDouble(),
+      );
+      first ??= p;
+      last = p;
+      if (prev != null && (prev.dx != p.dx || prev.dy != p.dy)) {
+        canvas.drawLine(prev, p, paint);
+      }
+      prev = p;
+    }
+    // End caps — thick square ticks so the cone edges read on a phone.
+    if (first != null) {
+      canvas.drawRect(snapRect(first.dx - 1, first.dy - 1, 3, 3), fill(color));
+    }
+    if (last != null) {
+      canvas.drawRect(snapRect(last.dx - 1, last.dy - 1, 3, 3), fill(color));
+    }
+  }
+
   /// Hard muzzle sparks: rect core + 1px rays (opaque; shrink with [fade]).
   static void muzzle(
     Canvas canvas, {
