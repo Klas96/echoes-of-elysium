@@ -128,6 +128,32 @@ void main() {
     expect(AmbientPropFx.sheetFor('ember'), 'fire_loop');
   });
 
+  test('Core energy_brazier keeps cyan tile flame without orange ember FX', () {
+    // Brazier sprite already has turquoise fire; ambient ember → fire_loop was
+    // stacking a second orange flame (EOE-126). Campfires still use ember.
+    final core = jsonDecode(File('assets/images/maps/world4.tmj').readAsStringSync()) as Map;
+    final woods = jsonDecode(File('assets/images/maps/world.tmj').readAsStringSync()) as Map;
+    List<String> ambientKinds(Map tmj) => [
+          for (final l in (tmj['layers'] as List).cast<Map>())
+            for (final o in (l['objects'] as List? ?? const []).cast<Map>())
+              if (o['name'] == 'ambient')
+                for (final p in (o['properties'] as List).cast<Map>())
+                  if (p['name'] == 'kind') p['value'] as String
+        ];
+    expect(ambientKinds(core), isNot(contains('ember')),
+        reason: 'world4 braziers must not emit orange fire_loop');
+    expect(ambientKinds(woods), contains('ember'),
+        reason: 'woods campfires still get ember ambient');
+    final energyLights = [
+      for (final l in (core['layers'] as List).cast<Map>())
+        for (final o in (l['objects'] as List? ?? const []).cast<Map>())
+          if (o['name'] == 'light')
+            for (final p in (o['properties'] as List).cast<Map>())
+              if (p['name'] == 'kind' && p['value'] == 'energy') p
+    ];
+    expect(energyLights, isNotEmpty, reason: 'cyan night pool on braziers stays');
+  });
+
   testWidgets('Canal Works vent_stack has steam ambient and no baked plume', (tester) async {
     // Plate art must not carry a static smoke underlay (EOE-124); ambient
     // steam_loop is the single plume. vent_stack = junkyard local id 198.

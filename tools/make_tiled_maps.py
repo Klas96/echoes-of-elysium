@@ -819,7 +819,8 @@ class Level:
             "rooftop_vent": "steam",
             "crashed_ship": "smoke",       # the wreck still smoulders
             "campfire": "ember",
-            "energy_brazier": "ember",
+            # energy_brazier: cyan flame is baked into the tile; do not stack
+            # orange fire_loop on top (EOE-126 double-fire).
             "fountain": "mist",
         }
         for name, x, y in self.instances:
@@ -829,14 +830,14 @@ class Level:
             w, h, _ = self.ts.props[name]
             cx = (x + w / 2) * T
             cy = (y + h / 2) * T
-            # Top of the prop (vents vent upward; campfire/brazier glow above)
+            # Top of the prop (vents vent upward; campfire glow above)
             if name in self.EMITTERS:
                 px, py = self.EMITTERS[name]
                 cx, cy = x * T + px, y * T + py
             elif kind in ("steam", "smoke"):
                 cy = (y + 0.15 * h) * T
             elif kind == "ember":
-                # Bowl / brazier mouth (not the top rim — FX was floating behind).
+                # Campfire bowl mouth (not the top rim — FX was floating behind).
                 cy = (y + 0.42 * h) * T
             self.obj("ambient", cx - 12, cy - 12, 24, 24, kind=kind)
         # chimney / kitchen smoke: px from the building sprite top-left, at the
