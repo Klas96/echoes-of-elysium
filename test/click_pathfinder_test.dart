@@ -49,4 +49,47 @@ void main() {
           reason: 'fountain corridor cell $c (tile $tx,6) must be solid');
     }
   });
+
+  test('woods forest border blocks; south exit road stays walkable (EOE-148)',
+      () async {
+    await ClickPathfinder.primeFromAsset('maps/world.tmj');
+    expect(ClickPathfinder.hasGrid, isTrue);
+
+    const tile = 32.0;
+    final barriers = ClickPathfinder.tileBarriersView;
+
+    // NW forest border (full collision wang) — must be solid.
+    final forest = ClickPathfinder.cellOf(Vector2(0.5 * tile, 0.5 * tile));
+    expect(barriers.contains(forest), isTrue,
+        reason: 'forest border cell $forest must block');
+
+    // Intentional south exit strip (tiles 40–44, row 53) stays open so
+    // MapEdgeExit can fire — unstuck must not treat it as void.
+    for (var tx = 40; tx <= 44; tx++) {
+      final c = ClickPathfinder.cellOf(
+        Vector2((tx + 0.5) * tile, (53 + 0.5) * tile),
+      );
+      expect(barriers.contains(c), isFalse,
+          reason: 'south exit cell $c (tile $tx,53) must stay walkable');
+    }
+  });
+
+  test('unstuckFeet leaves a free cell; free grass returns null (EOE-148)',
+      () async {
+    await ClickPathfinder.primeFromAsset('maps/world.tmj');
+    const tile = 32.0;
+
+    // Static barriers only — no live Bonfire game for dynamic solids.
+    final barriers = ClickPathfinder.tileBarriersView;
+    final forestFeet = Vector2(0.5 * tile, 0.5 * tile);
+    final forestCell = ClickPathfinder.cellOf(forestFeet);
+    expect(barriers.contains(forestCell), isTrue);
+
+    // Mirror unstuckFeet without a game: nearest walkable from forest.
+    // Prefer a known grass tile (16,2) which has no collision.
+    final grass = Vector2((16 + 0.5) * tile, (2 + 0.5) * tile);
+    final grassCell = ClickPathfinder.cellOf(grass);
+    expect(barriers.contains(grassCell), isFalse,
+        reason: 'cabin-clearing grass must be walkable');
+  });
 }

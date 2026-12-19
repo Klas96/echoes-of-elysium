@@ -581,6 +581,8 @@ class RoomPlayer extends SimplePlayer with BlockMovementCollision, InstantFacing
   final List<Vector2> _waypoints = [];
   int _wpIndex = 0;
   VoidCallback? _onArrive;
+  double _voidStuckT = 0;
+  static const double _voidUnstuckAfter = 0.12;
 
   /// Indoors Kaela — [GameInput] steers her when Bonfire loses focus.
   static RoomPlayer? current;
@@ -779,6 +781,21 @@ class RoomPlayer extends SimplePlayer with BlockMovementCollision, InstantFacing
     }
   }
 
+  /// Escape furniture / wall embeds after a short debounce (EOE-148).
+  void _tickVoidUnstuck(double dt) {
+    final (tx, ty) = tile;
+    if (!room.solid(tx, ty)) {
+      _voidStuckT = 0;
+      return;
+    }
+    _voidStuckT += dt;
+    if (_voidStuckT < _voidUnstuckAfter) return;
+    _voidStuckT = 0;
+    final free = room.nearestFree(tx, ty);
+    if (free == null) return;
+    position = _positionForTile(free);
+  }
+
   @override
   void update(double dt) {
     speed = baseSpeed * Meals.speedMultiplier;
@@ -789,6 +806,7 @@ class RoomPlayer extends SimplePlayer with BlockMovementCollision, InstantFacing
     }
     super.update(dt);
     _clampToRoomBounds();
+    _tickVoidUnstuck(dt);
     _jog?.setSpeed(velocity.length, dt);
     Meals.tick(dt);
     final (tx, ty) = tile;
