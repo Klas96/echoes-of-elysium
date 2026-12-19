@@ -7,6 +7,7 @@ import 'soft_aura.dart';
 import 'drone_bounds.dart';
 import 'enemy_bullet.dart';
 import 'explosion_effect.dart';
+import 'pixel_combat_draw.dart';
 import '../game/game_debug.dart';
 import '../game/game_state.dart';
 import '../game/progression.dart';
@@ -304,21 +305,24 @@ class UECDrone extends GameDecoration {
   Sprite? _sprite;
   SpriteAnimationTicker? _hover;
   final _auraPaint = Paint();
-  final _barBg = Paint()..color = Colors.black54;
-  final _barFg = Paint();
   final _shieldRing = Paint()
     ..color = const Color(0xFF66CCFF)
     ..style = PaintingStyle.stroke
-    ..strokeWidth = 2.2;
-  final _shieldBar = Paint()..color = const Color(0xFF66CCFF);
+    ..strokeWidth = 2
+    ..isAntiAlias = false
+    ..strokeCap = StrokeCap.square;
   final _spritePaint = Paint()..filterQuality = FilterQuality.none;
   TextPainter? _levelTp;
   int? _levelTpFor;
   TextPainter? _kindTp;
   final _telePaint = Paint()
     ..style = PaintingStyle.stroke
-    ..strokeCap = StrokeCap.round;
-  final _teleFill = Paint();
+    ..strokeCap = StrokeCap.square
+    ..isAntiAlias = false
+    ..filterQuality = FilterQuality.none;
+  final _teleFill = Paint()
+    ..isAntiAlias = false
+    ..filterQuality = FilterQuality.none;
 
   @override
   Future<void> onLoad() async {
@@ -658,34 +662,31 @@ class UECDrone extends GameDecoration {
       );
     }
 
-    // Level + HP bar
+    // Level + HP bar (hard pixels, 1px ink outline)
     const barW = 22.0;
     const barH = 3.0;
     final barX = cx - barW / 2;
     final barY = cy - max(r, _stats.spriteSize / 2) - 6;
-    canvas.drawRect(Rect.fromLTWH(barX, barY, barW, barH), _barBg);
-    _barFg.color = _stats.aggroColor;
-    canvas.drawRect(
-      Rect.fromLTWH(
-        barX,
-        barY,
-        barW * (_health / _maxHp).clamp(0, 1),
-        barH,
-      ),
-      _barFg,
+    PixelCombatDraw.bar(
+      canvas,
+      x: barX,
+      y: barY,
+      width: barW,
+      height: barH,
+      fillFraction: _health / _maxHp,
+      fillColor: _stats.aggroColor,
     );
 
     // Shield bar (above HP)
     if (_maxShield > 0) {
-      canvas.drawRect(Rect.fromLTWH(barX, barY - 4, barW, 2), _barBg);
-      canvas.drawRect(
-        Rect.fromLTWH(
-          barX,
-          barY - 4,
-          barW * (_shield / _maxShield).clamp(0, 1),
-          2,
-        ),
-        _shieldBar,
+      PixelCombatDraw.bar(
+        canvas,
+        x: barX,
+        y: barY - 4,
+        width: barW,
+        height: 2,
+        fillFraction: _shield / _maxShield,
+        fillColor: const Color(0xFF66CCFF),
       );
     }
 
@@ -749,7 +750,7 @@ class UECDrone extends GameDecoration {
     final progress =
         (1.0 - (_windupLeft / kind.strikeWindup)).clamp(0.0, 1.0);
     if (kind == DroneKind.sniper) {
-      // Aim laser toward the player — clear dodge cue before the pulse.
+      // Aim laser toward the player — hard 1px beam + square tip.
       final aim = _windupAim;
       if (aim.length2 < 1) return;
       final dir = aim.normalized();
@@ -757,21 +758,41 @@ class UECDrone extends GameDecoration {
         center.dx + dir.x * min(aim.length, _stats.attackRadius),
         center.dy + dir.y * min(aim.length, _stats.attackRadius),
       );
-      _telePaint
-        ..color = col.withValues(alpha: 0.25 + 0.45 * progress)
-        ..strokeWidth = 1.2 + 1.6 * progress;
-      canvas.drawLine(center, end, _telePaint);
-      _teleFill.color = col.withValues(alpha: 0.35 + 0.4 * progress);
-      canvas.drawCircle(end, 2.5 + progress * 2, _teleFill);
+      // Charge reads as thickness, not soft alpha.
+      final thick = progress > 0.55 ? 2 : 1;
+      PixelCombatDraw.laser(
+        canvas,
+        from: center,
+        to: end,
+        color: col,
+        thickness: thick,
+      );
       return;
     }
-    // Melee: expanding hazard disc under the drone.
-    final teleR = r + 6 + progress * 10;
+    // Melee: expanding hazard ring (hard stroke, no soft fill wash).
+    final teleR = (r + 6 + progress * 10).roundToDouble();
     _telePaint
-      ..color = col.withValues(alpha: 0.35 + 0.4 * progress)
-      ..strokeWidth = 1.8;
+      ..color = col
+      ..strokeWidth = 1;
     canvas.drawCircle(center, teleR, _telePaint);
-    _teleFill.color = col.withValues(alpha: 0.08 + 0.12 * progress);
-    canvas.drawCircle(center, teleR, _teleFill);
+    // Cardinal ticks so the tell reads as pixel FX.
+    _teleFill.color = col;
+    const t = 2.0;
+    canvas.drawRect(
+      PixelCombatDraw.snapRect(center.dx - t / 2, center.dy - teleR, t, t),
+      _teleFill,
+    );
+    canvas.drawRect(
+      PixelCombatDraw.snapRect(center.dx - t / 2, center.dy + teleR - t, t, t),
+      _teleFill,
+    );
+    canvas.drawRect(
+      PixelCombatDraw.snapRect(center.dx - teleR, center.dy - t / 2, t, t),
+      _teleFill,
+    );
+    canvas.drawRect(
+      PixelCombatDraw.snapRect(center.dx + teleR - t, center.dy - t / 2, t, t),
+      _teleFill,
+    );
   }
 }

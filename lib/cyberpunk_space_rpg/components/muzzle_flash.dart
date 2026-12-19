@@ -2,10 +2,11 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:bonfire/bonfire.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
-/// Short cyan flare at the shot origin — juice without a fake shoot sheet.
+import 'pixel_combat_draw.dart';
+
+/// Short cyan flare at the shot origin — hard pixels, no soft blur bloom.
 class MuzzleFlash extends GameComponent {
   final Vector2 dir;
   double _age = 0;
@@ -41,46 +42,18 @@ class MuzzleFlash extends GameComponent {
     canvas.save();
     canvas.translate(cx, cy);
     canvas.rotate(atan2(dir.y, dir.x));
-
-    final flare = Paint()
-      ..color = const Color(0xFF44DDEE).withValues(alpha: 0.4 * fade);
-    if (!kIsWeb) {
-      flare.maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.5);
-    }
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(5 * stretch, 0),
-        width: 16 * stretch,
-        height: 9 * fade,
-      ),
-      flare,
+    PixelCombatDraw.muzzle(
+      canvas,
+      fade: fade,
+      sparks: _sparks.map((s) => s * (0.6 + u)).toList(),
+      stretch: stretch,
     );
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(4 * stretch, 0),
-        width: 8 * stretch,
-        height: 3.5,
-      ),
-      Paint()..color = const Color(0xFFE8FFFF).withValues(alpha: 0.95 * fade),
-    );
-    canvas.drawCircle(
-      const Offset(2, 0),
-      2.0 * (1.1 - u * 0.4),
-      Paint()..color = Colors.white.withValues(alpha: fade),
-    );
-
-    // Tiny sparks along the aim cone
-    final sparkPaint = Paint()
-      ..color = const Color(0xFF66F0FF).withValues(alpha: 0.7 * fade)
-      ..strokeWidth = 1;
-    for (final s in _sparks) {
-      canvas.drawLine(Offset.zero, s * (0.6 + u), sparkPaint);
-    }
     canvas.restore();
   }
 }
 
 /// Expanding ring for Anchor (and similar radial abilities).
+/// Hard 1px square stroke — no MaskFilter blur.
 class AbilityRing extends GameComponent {
   final Color color;
   final double maxRadius;
@@ -93,7 +66,7 @@ class AbilityRing extends GameComponent {
     this.color = const Color(0xFFAA44FF),
     this.maxRadius = 90,
     this.life = 0.35,
-    this.stroke = 3.5,
+    this.stroke = 2,
   }) {
     final pad = maxRadius + 12;
     position = center - Vector2.all(pad);
@@ -107,22 +80,36 @@ class AbilityRing extends GameComponent {
     if (_age >= life) removeFromParent();
   }
 
-  final _ring = Paint()..style = PaintingStyle.stroke;
-  final _fill = Paint();
-
   @override
   void render(Canvas canvas) {
     final u = (_age / life).clamp(0.0, 1.0);
     final fade = (1.0 - u);
-    final r = maxRadius * (0.2 + 0.8 * u);
+    if (fade <= 0.2) return; // binary on/off — expand, then pop
+    final r = (maxRadius * (0.2 + 0.8 * u)).roundToDouble();
     final c = Offset(size.x / 2, size.y / 2);
-    _ring
-      ..color = color.withValues(alpha: 0.55 * fade)
-      ..strokeWidth = stroke * fade
-      ..maskFilter =
-          kIsWeb ? null : const MaskFilter.blur(BlurStyle.normal, 2.5);
-    canvas.drawCircle(c, r, _ring);
-    _fill.color = color.withValues(alpha: 0.22 * fade);
-    canvas.drawCircle(c, r * 0.7, _fill);
+    final ring = PixelCombatDraw.stroke(
+      color,
+      width: max(1.0, stroke.roundToDouble()),
+    );
+    canvas.drawCircle(c, r, ring);
+    // Cardinal ticks so the ring still reads as pixel FX, not a soft disc.
+    final tick = PixelCombatDraw.fill(color);
+    final t = max(1.0, (r * 0.08).roundToDouble());
+    canvas.drawRect(
+      PixelCombatDraw.snapRect(c.dx - t / 2, c.dy - r, t, t),
+      tick,
+    );
+    canvas.drawRect(
+      PixelCombatDraw.snapRect(c.dx - t / 2, c.dy + r - t, t, t),
+      tick,
+    );
+    canvas.drawRect(
+      PixelCombatDraw.snapRect(c.dx - r, c.dy - t / 2, t, t),
+      tick,
+    );
+    canvas.drawRect(
+      PixelCombatDraw.snapRect(c.dx + r - t, c.dy - t / 2, t, t),
+      tick,
+    );
   }
 }

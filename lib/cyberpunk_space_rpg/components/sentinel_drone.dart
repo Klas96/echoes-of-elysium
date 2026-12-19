@@ -13,6 +13,7 @@ import 'damage_number.dart';
 import 'drone_bounds.dart';
 import 'enemy_bullet.dart';
 import 'explosion_effect.dart';
+import 'pixel_combat_draw.dart';
 import 'player_bullet.dart';
 import 'sentinel_arena.dart';
 import 'uec_drone.dart';
@@ -657,22 +658,20 @@ class SentinelDrone extends GameDecoration {
 
     _paintTelegraphs(canvas, cx, cy, col);
 
-    // Level + HP bar
+    // Level + HP bar — hard pixels (opaque track + 1px ink outline).
     const barW = 52.0, barH = 5.0;
     final barX = cx - barW / 2;
     final barY = cy - spriteSize / 2 - 8;
-    canvas.drawRect(
-        Rect.fromLTWH(barX, barY, barW, barH), Paint()..color = Colors.black54);
-    canvas.drawRect(
-        Rect.fromLTWH(
-            barX, barY, barW * (_health / maxHealth).clamp(0, 1), barH),
-        Paint()..color = col);
-    canvas.drawRect(
-        Rect.fromLTWH(barX, barY, barW, barH),
-        Paint()
-          ..color = col.withValues(alpha: 0.5)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.0);
+    PixelCombatDraw.bar(
+      canvas,
+      x: barX,
+      y: barY,
+      width: barW,
+      height: barH,
+      fillFraction: _health / maxHealth,
+      fillColor: col,
+      outline: col,
+    );
 
     final lvTp = TextPainter(
       text: TextSpan(
