@@ -68,7 +68,7 @@ margin 0. Local id `n` is column `n % 16`, row `n ~/ 16`.
 | 14–15 | floor | doormat (archive / cabin). Walkable; stepping on it leaves |
 | 16–25 | floor | walls (N/S face): tea, tea window, noodle, neon, log, hearth, books, cave, map, drip |
 | 26–35 | floor | door jambs (tea, noodle, log, cave, books), left then right |
-| 36 | props | archive runner rug (walkable) |
+| 36 | floor | archive runner rug (walkable) |
 | 40–69 | props | counter, urn, pots, tin, table, cushion, bed, plant, screen, chest, draft desk, journal, note, lamp, crate, fridge, bowl, crystal, rock, logs, nightstand, stool, rug, cabin bed, lectern, glyph, barrel, fern |
 | 70–74 | floor | E/W side walls (tea, noodle, log, books, cave) |
 | 75–79 | floor | corner posts (same order) |
