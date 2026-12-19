@@ -50,6 +50,7 @@ class NightTilesets {
   static const props = <String, String>{
     'obstacles/sweetroot_stump_plain.png':
         'obstacles/sweetroot_stump_plain_night.png',
+    'obstacles/rock_moss.png': 'obstacles/rock_moss_night.png',
     'obstacles/road_boulder_closed.png':
         'obstacles/road_boulder_closed_night.png',
     'obstacles/road_boulder_open.png': 'obstacles/road_boulder_open_night.png',
@@ -131,9 +132,14 @@ class NightTilesets {
       final target = night ? nightImg : dayImg;
       final prefix = '${e.key}/';
       for (final entry in MapAssetsManager.spriteCache.entries) {
-        if (entry.key.startsWith(prefix) &&
-            !identical(entry.value.image, target)) {
-          entry.value.image = target;
+        final spr = entry.value;
+        // Key prefix (usual) or image identity (covers odd cache keys that
+        // still point at the day/night sheet Image).
+        final hit = entry.key.startsWith(prefix) ||
+            identical(spr.image, dayImg) ||
+            identical(spr.image, nightImg);
+        if (hit && !identical(spr.image, target)) {
+          spr.image = target;
         }
       }
     }

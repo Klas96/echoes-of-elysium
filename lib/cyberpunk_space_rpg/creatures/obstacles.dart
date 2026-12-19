@@ -672,6 +672,41 @@ class HiddenPath extends GameComponent with Interactable, PointOfInterest {
   }
 }
 
+/// Mossy rock clutter (woods `rock_moss`). Standalone night twin via
+/// [NightTilesets] — was an atlas `dynamicAbove` tile that still read day-bright.
+class RockMoss extends GameDecorationWithCollision {
+  /// From woods tileset tile 189 collision object.
+  static const collider = Rect.fromLTWH(5, 5, 27, 27);
+
+  RockMoss(Vector2 position, [Vector2? size])
+      : super.withSprite(
+          sprite: NightTilesets.loadSprite('obstacles/rock_moss.png'),
+          position: position,
+          size: size ?? Vector2.all(32),
+          collisions: [
+            RectangleHitbox(
+              position: Vector2(collider.left, collider.top),
+              size: Vector2(collider.width, collider.height),
+              isSolid: true,
+              collisionType: CollisionType.passive,
+            ),
+          ],
+        ) {
+    paint.filterQuality = FilterQuality.none;
+  }
+
+  @override
+  int get priority => LayerPriority.getComponentPriority(
+        (position.y + size.y * 0.92).floor(),
+      );
+
+  @override
+  Future<void> onLoad() async {
+    await super.onLoad();
+    NightTilesets.syncToCycle();
+  }
+}
+
 /// Hollow stump scenery in the mossy hollow (sweetroot sits on grass nearby
 /// as [SweetrootDrop]). Only the trunk base collides.
 class SweetrootStump extends GameComponent with Interactable {

@@ -28,6 +28,7 @@ BUILDINGS = ASSETS / "buildings"
 # NightTilesets.props — skip anims / FX / always-lit overlays.
 PROP_DAYS = (
     "obstacles/sweetroot_stump_plain.png",
+    "obstacles/rock_moss.png",
     "obstacles/road_boulder_closed.png",
     "obstacles/road_boulder_open.png",
     "obstacles/road_boulder_open_ground.png",
