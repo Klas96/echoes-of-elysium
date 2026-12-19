@@ -177,6 +177,18 @@ void main() {
       }
     });
 
+    test('archive runner is walkable and clicks land on or cross it', () {
+      final r = _room('archive_library');
+      for (var x = 4; x <= 7; x++) {
+        expect(r.floor[5][x], 36, reason: 'archive runner');
+        expect(r.solid(x, 5), isFalse);
+        expect(r.path(r.spawn, (x, 5)).last, (x, 5), reason: 'no snap to a neighbour');
+      }
+      expect(r.path(r.spawn, (5, 4)), [(5, 7), (5, 6), (5, 5), (5, 4)]);
+      expect(r.solid(5, 3), isTrue, reason: 'reading desk');
+      expect(r.solid(5, 2), isTrue, reason: 'shelf wall');
+    });
+
     test('noodle shop click-path walks around tables to the door', () {
       final r = _room('noodle_shop');
       final door = (r.door.x, r.door.y);

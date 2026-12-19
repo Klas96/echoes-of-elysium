@@ -799,7 +799,7 @@ ARCHIVE_STRIP_TOP0, ARCHIVE_STRIP_MID0, ARCHIVE_STRIP_BASE0 = 266, 278, 290
 ARCHIVE_STRIP_COLS = 12
 
 WALLS = (
-    set(range(16, 40))
+    (set(range(16, 40)) - {ARCHIVE_RUG})  # Walkable floor between jamb and wall IDs.
     | set(range(70, 80))
     | set(range(80, 122))
     | set(range(128, 182))
