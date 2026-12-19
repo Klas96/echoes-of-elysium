@@ -2,26 +2,29 @@
 
 At the Whispering Woods crossroads (~tile **27,20**) a hexagon of **six standing stones** surrounds a **central monolith**. Each satellite stone wakes with a soft aura when Kaela befriends its woods creature; the monolith lights when all six are friends.
 
-## Layout
+## Mapping (stone → animal)
 
-| Slot | Tile | Creature (`creatureOrder`) |
-|------|------|------------------------------|
-| N | 27,16 | glowmoth |
-| NE | 30,17 | vinefox |
-| SE | 30,22 | stoneturtle |
-| S | 27,23 | puffcap |
-| SW | 24,22 | brookling |
-| NW | 24,17 | hushdeer |
-| center | 27,19–20 (1×2 monolith) | all six |
+Lighting is by **creature identity**, not befriend order. **Stone 0 (north) lights only for Glowmoth.** Befriending Vine Fox first lights stone 1 (NE), not the north stone.
+
+| Index | Slot | Tile | Creature (`creatureOrder`) |
+|------:|------|------|------------------------------|
+| 0 | N | 27,16 | **glowmoth** |
+| 1 | NE | 30,17 | vinefox |
+| 2 | SE | 30,22 | stoneturtle |
+| 3 | S | 27,23 | puffcap |
+| 4 | SW | 24,22 | brookling |
+| 5 | NW | 24,17 | hushdeer |
+| — | center | 27,19–20 (1×2 monolith) | all six |
 
 Props come from the woods tileset (`standing_stone`, `monolith`). Gameplay objects `friendshipstone` (property `index` 0–5) and `friendshipmonolith` carry the auras — stamped by `tools/make_tiled_maps.py` (`place_friendship_stone_ring`).
 
 ## Look
 
-- **Hard-pixel** stone art unchanged (mossy grey + cyan runes / purple crystal inset).
-- **Soft radial auras** (no hard circles / blur discs) under the props, stronger at night — same preference as Kaela and companion glows.
-- Per-creature tint: moth lavender, fox green, turtle slate, puffcap hush-green, brookling cyan, hushdeer pale gold. Monolith uses a soft purple matching its crystal.
+- **Unlit:** woods tileset `standing_stone` / `monolith` (dark recessed engravings).
+- **Lit:** hard-pixel sprite swap — bright cyan engraving ladder on satellites, bright purple crystal on the monolith. No soft glow overlay.
+- Assets: `assets/images/obstacles/standing_stone_lit.png` (32×32), `monolith_lit.png` (32×64). Rebuild: `python3 tools/build_friendship_stone_lit.py` (gen jpg → NN stamp onto unlit cell).
+- Readable from distance: hot white/cyan (or purple) cores with 1px hard rim, same silhouette as the map prop.
 
 ## Runtime
 
-`lib/cyberpunk_space_rpg/creatures/friendship_stones.dart` listens to `Bonds.revision`. Lighting is by creature identity (not befriend chronology), so the ring still reads correctly if friends are made out of journal order.
+`FriendshipStone` / `FriendshipMonolith` listen to `Bonds.revision` and, when lit, draw the lit sheet **above** the `dynamicAbove` prop (`getComponentPriority`).

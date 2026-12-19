@@ -1,21 +1,23 @@
 /// Crossroads friendship stone ring: six satellite standing stones around the
-/// central monolith light with a soft aura as each woods creature is befriended.
+/// central monolith. When a woods creature is befriended, that stone swaps to a
+/// hard-pixel **lit engraving** sprite (not a soft glow overlay).
 ///
-/// Tile art stays hard-pixel (standing_stone / monolith props). Glow is a soft
-/// radial aura under the sprites — same preference as Kaela / companions.
+/// Stone **0** (north, tile 27,16) = **glowmoth** (`creatureOrder[0]`).
 library;
-
-import 'dart:math';
 
 import 'package:bonfire/bonfire.dart';
 import 'package:flutter/material.dart';
 
-import '../components/soft_aura.dart';
 import 'bonds.dart';
 import 'creature_species.dart';
-import 'day_cycle.dart';
 
-/// Soft aura colour for the stone tied to [creatureOrder] index.
+/// Creature id for satellite [index] (`creatureOrder[index]`).
+String? friendshipStoneCreature(int index) {
+  if (index < 0 || index >= creatureOrder.length) return null;
+  return creatureOrder[index];
+}
+
+/// Soft tint kept for tests / UI labels (engraving art is cyan on the sheet).
 Color friendshipStoneColor(int index) {
   if (index < 0 || index >= creatureOrder.length) {
     return const Color(0xFFCFE8FF);
@@ -31,73 +33,80 @@ Color friendshipStoneColor(int index) {
   };
 }
 
-/// Whether satellite stone [index] should show its lit aura.
+/// Lit when that slot's creature (`creatureOrder[index]`) is befriended.
 bool friendshipStoneLit(int index) {
-  if (index < 0 || index >= creatureOrder.length) return false;
-  return Bonds.isBefriended(creatureOrder[index]);
+  final id = friendshipStoneCreature(index);
+  return id != null && Bonds.isBefriended(id);
 }
 
-/// Central monolith wakes when every woods creature is a friend.
 bool friendshipMonolithLit() => Bonds.befriendedCount >= creatureOrder.length;
 
-/// How many satellite stones are currently lit (0..6).
 int friendshipStonesLitCount() =>
     [for (var i = 0; i < creatureOrder.length; i++) if (friendshipStoneLit(i)) i]
         .length;
 
-/// Soft aura over one satellite standing stone.
+/// Hard-pixel lit engraving sheet for satellite standing stones.
+const friendshipStoneLitAsset = 'obstacles/standing_stone_lit.png';
+
+/// Hard-pixel lit crystal sheet for the central monolith (1×2).
+const friendshipMonolithLitAsset = 'obstacles/monolith_lit.png';
+
+/// Draws the lit standing-stone sprite over the map prop when Bonds say so.
 class FriendshipStone extends GameComponent {
   final int index;
-  double _t = 0;
-  int _rev = -1;
   bool _lit = false;
-  final _auraPaint = Paint();
+  Sprite? _litSprite;
+  final _paint = Paint()..filterQuality = FilterQuality.none;
 
   FriendshipStone(Vector2 position, Vector2 size, {required this.index}) {
     this.position = position;
     this.size = size;
   }
 
-  /// Under Y-sorted dynamicAbove props so the aura reads from the stone base.
+  /// Above the `dynamicAbove` standing_stone tile so the lit sheet covers it.
   @override
-  int get priority => LayerPriority.MAP + 2;
+  int get priority => LayerPriority.getComponentPriority(
+        (position.y + size.y).floor() + 2,
+      );
 
   @override
-  void update(double dt) {
-    super.update(dt);
-    _t += dt;
-    final rev = Bonds.revision.value;
-    if (rev != _rev) {
-      _rev = rev;
-      _lit = friendshipStoneLit(index);
-    }
+  Future<void> onLoad() async {
+    _litSprite = await Sprite.load(friendshipStoneLitAsset);
+    return super.onLoad();
+  }
+
+  @override
+  void onMount() {
+    super.onMount();
+    _syncLit();
+    Bonds.revision.addListener(_syncLit);
+  }
+
+  @override
+  void onRemove() {
+    Bonds.revision.removeListener(_syncLit);
+    super.onRemove();
+  }
+
+  void _syncLit() {
+    final next = friendshipStoneLit(index);
+    if (next != _lit) _lit = next;
   }
 
   @override
   void render(Canvas canvas) {
     if (!_lit) return;
-    // Pulse alpha only — radius pulse was thrashing soft-aura shaders.
-    final pulse = 0.85 + 0.15 * sin(_t * 1.8 + index);
-    final night = DayCycle.darkness(DayCycle.time.value);
-    final core = (0.18 + 0.16 * night) * pulse;
-    final r = 14.0 + 6.0 * night;
-    paintSoftAura(
-      canvas,
-      Offset(size.x / 2, size.y * 0.55),
-      r,
-      friendshipStoneColor(index),
-      coreAlpha: core,
-      paint: _auraPaint,
-    );
+    final s = _litSprite;
+    if (s == null) return;
+    s.render(canvas, size: size, overridePaint: _paint);
   }
 }
 
-/// Soft aura over the central monolith (brighter once the ring is complete).
+/// Draws the lit monolith sprite when all six woods creatures are friends.
 class FriendshipMonolith extends GameComponent {
-  double _t = 0;
-  int _rev = -1;
   bool _lit = false;
-  final _auraPaint = Paint();
+  Sprite? _litSprite;
+  final _paint = Paint()..filterQuality = FilterQuality.none;
 
   FriendshipMonolith(Vector2 position, Vector2 size) {
     this.position = position;
@@ -105,34 +114,39 @@ class FriendshipMonolith extends GameComponent {
   }
 
   @override
-  int get priority => LayerPriority.MAP + 2;
+  int get priority => LayerPriority.getComponentPriority(
+        (position.y + size.y).floor() + 2,
+      );
 
   @override
-  void update(double dt) {
-    super.update(dt);
-    _t += dt;
-    final rev = Bonds.revision.value;
-    if (rev != _rev) {
-      _rev = rev;
-      _lit = friendshipMonolithLit();
-    }
+  Future<void> onLoad() async {
+    _litSprite = await Sprite.load(friendshipMonolithLitAsset);
+    return super.onLoad();
+  }
+
+  @override
+  void onMount() {
+    super.onMount();
+    _syncLit();
+    Bonds.revision.addListener(_syncLit);
+  }
+
+  @override
+  void onRemove() {
+    Bonds.revision.removeListener(_syncLit);
+    super.onRemove();
+  }
+
+  void _syncLit() {
+    final next = friendshipMonolithLit();
+    if (next != _lit) _lit = next;
   }
 
   @override
   void render(Canvas canvas) {
     if (!_lit) return;
-    final pulse = 0.88 + 0.12 * sin(_t * 1.4);
-    final night = DayCycle.darkness(DayCycle.time.value);
-    final core = (0.22 + 0.2 * night) * pulse;
-    final r = 22.0 + 10.0 * night;
-    // Match the monolith's purple crystal inset (existing hard-pixel art).
-    paintSoftAura(
-      canvas,
-      Offset(size.x / 2, size.y * 0.55),
-      r,
-      const Color(0xFFC8A0FF),
-      coreAlpha: core,
-      paint: _auraPaint,
-    );
+    final s = _litSprite;
+    if (s == null) return;
+    s.render(canvas, size: size, overridePaint: _paint);
   }
 }
