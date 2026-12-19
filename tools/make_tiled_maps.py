@@ -33,9 +33,12 @@ M2 (woods only): creature (species, radius in tiles, netted, gated), stump
 (the brookling's river pebble), stash
 (glimmer), moonflower (decor), glyph (glyph id), hidden (glimmer; brookling DIG),
 hiddenpath (brambles the vine fox's SCENT opens), boulder (2x2 tiles,
-pushX/pushY in tiles; needs the stone turtle's PUSH) and darkzone (a rect of
-darkness; the glowmoth's LIGHT reveals the glyph inside). Those optional
-ability gates only guard secrets (glyph, stash, hidden, creatures marked gated).
+pushX/pushY in tiles; needs the stone turtle's PUSH), darkzone (a rect of
+darkness; the glowmoth's LIGHT reveals the glyph inside), friendshipstone
+(index 0..5; soft aura when creatureOrder[index] is befriended) and
+friendshipmonolith (central ring stone; aura when all six friends are made).
+Those optional ability gates only guard secrets (glyph, stash, hidden,
+creatures marked gated).
 
 Main-route ability gates (brief-woods-befriend-gates): abilitygate objects with
 kind (grotto | bramble | boulder), gate (save id), ability, creature (species
@@ -563,7 +566,9 @@ class Level:
             return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
         def floorless(o):
             # mapexit / entry sit on border openings punched after clean_walls
-            return o["name"] in ("darkzone", "ambient", "light", "mapexit") or (
+            # friendshipstone / friendshipmonolith sit on colliding prop tiles
+            return o["name"] in ("darkzone", "ambient", "light", "mapexit",
+                                 "friendshipstone", "friendshipmonolith") or (
                 o["name"] == "creature" and o["props"].get("species") in FLYING)
         for o in self.objects:
             if floorless(o): continue
@@ -590,7 +595,8 @@ class Level:
                 if not ok[y, x] or self.props[y, x] >= 0:
                     raise SystemExit(f"building {b['name']} sprite covers wall/prop at tile {x},{y}")
             for o in self.objects:
-                if o["name"] in ("ambient", "light"): continue    # overlays (chimney smoke, lamp glow)
+                if o["name"] in ("ambient", "light", "friendshipstone", "friendshipmonolith"):
+                    continue    # overlays (chimney smoke, lamp glow, stone auras)
                 if overlap(spr, (o["x"], o["y"], o["w"], o["h"])):
                     raise SystemExit(f"building {b['name']} overlaps {o['name']} {o['props']}")
             for (n2, s2) in sprites:
@@ -699,7 +705,7 @@ class Level:
                 raise SystemExit(f"{g['name']} at {g['x']},{g['y']} guards no secret")
         for o in objs:
             if o["name"] in ("drone", "sentinel", "darkzone", "boulder", "hiddenpath", "ambient", "light",
-                             "abilitygate"):
+                             "abilitygate", "friendshipstone", "friendshipmonolith"):
                 continue
             if o["name"] == "creature" and o["props"]["species"] in FLYING: continue
             if secret(o): continue
@@ -1450,12 +1456,10 @@ def map1():
         rect_carve(lv.keepout, x0, y0, x1, y1); rect_carve(lv.keepout_hard, x0, y0, x1, y1)
     for (fx, fy) in WOODS_RESERVED:
         disk_carve(lv.keepout, fx, fy, 1.4); disk_carve(lv.keepout_hard, fx, fy, 1.0)
-    # landmarks: the wreck at the crash, a standing-stone circle at the
+    # landmarks: the wreck at the crash, the friendship stone ring at the
     # crossroads (seen from every trail into it), Asha's tent, a radio dish
     # on the ridge, a signpost at each fork
-    for name, x, y in (("crashed_ship", 2, 4), ("campfire", 5, 11), ("monolith", 27, 19),
-                       ("standing_stone", 24, 17), ("standing_stone", 30, 17),
-                       ("standing_stone", 24, 22), ("standing_stone", 30, 22),
+    for name, x, y in (("crashed_ship", 2, 4), ("campfire", 5, 11),
                        ("tent", 26, 30), ("campfire", 21, 31), ("radio_dish", 30, 3),
                        ("signpost", 14, 10), ("signpost", 37, 21), ("signpost", 7, 31),
                        ("signpost", 33, 33), ("signpost", 45, 15),
@@ -1464,6 +1468,7 @@ def map1():
                        ("signpost", 62, 17), ("radio_dish", 63, 15),
                        ("signpost", 58, 27), ("signpost", 54, 35)):
         landmark(lv, name, x, y)
+    place_friendship_stone_ring(lv)
     # Decor: authored lanterns (colliding — random scatter can seal secret paths),
     # spaced forest wall, path-verge soft props, story-clearing vignettes.
     fringe = lv.fringe(wall)
@@ -1690,6 +1695,31 @@ def landmark(lv, name, x, y):
                 print("DRAFT:", msg); return
     lv.stamp(name, x, y)
     lv.keepout_hard[y:y + h, x:x + w] = True
+
+# Friendship stone ring at the woods crossroads (~27,20): six satellite
+# standing stones around one central monolith. Clockwise from north; index i
+# lights when creatureOrder[i] is befriended (runtime FriendshipStone).
+FRIENDSHIP_STONES = (
+    (27, 16, 0),  # N  — glowmoth
+    (30, 17, 1),  # NE — vinefox
+    (30, 22, 2),  # SE — stoneturtle
+    (27, 23, 3),  # S  — puffcap
+    (24, 22, 4),  # SW — brookling
+    (24, 17, 5),  # NW — hushdeer
+)
+FRIENDSHIP_MONOLITH = (27, 19)
+
+def place_friendship_stone_ring(lv):
+    """Stamp the crossroads hexagon + emit aura markers for the game."""
+    mx, my = FRIENDSHIP_MONOLITH
+    landmark(lv, "monolith", mx, my)
+    for tx, ty, idx in FRIENDSHIP_STONES:
+        landmark(lv, "standing_stone", tx, ty)
+        # Aura marker centred on the 1×1 standing stone tile.
+        lv.obj("friendshipstone", tx * T, ty * T, T, T, index=int(idx))
+    # Monolith is 1×2 (tiles 209 + 225); marker covers both cells.
+    mw, mh, _ = lv.ts.props["monolith"]
+    lv.obj("friendshipmonolith", mx * T, my * T, mw * T, mh * T)
 
 def creature(lv, species, tx, ty, radius, **props):
     place(lv, "creature", tx, ty, species=species, radius=float(radius), **props)

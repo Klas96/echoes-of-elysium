@@ -1,0 +1,124 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/bonds.dart';
+import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/creature_species.dart';
+import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/friendship_stones.dart';
+import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/save_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    SaveService.data = SaveData();
+    SaveService.hasSave.value = false;
+    SaveService.snapshot = null;
+  });
+
+  List<Map<String, dynamic>> objects(String name) {
+    final tmj = jsonDecode(File('assets/images/maps/world.tmj').readAsStringSync()) as Map;
+    final layer = (tmj['layers'] as List).firstWhere((l) => l['name'] == 'gameplay') as Map;
+    return [
+      for (final o in (layer['objects'] as List).cast<Map>())
+        if (o['name'] == name)
+          {
+            ...o,
+            'props': {
+              for (final p in (o['properties'] as List? ?? []))
+                p['name'] as String: p['value'],
+            },
+          },
+    ];
+  }
+
+  group('woods friendship stone ring', () {
+    test('map has six satellite stones + one monolith around ~27,20', () {
+      final stones = objects('friendshipstone');
+      final mono = objects('friendshipmonolith');
+      expect(stones, hasLength(6));
+      expect(mono, hasLength(1));
+
+      final indices = stones.map((o) => o['props']['index'] as int).toList()..sort();
+      expect(indices, [0, 1, 2, 3, 4, 5]);
+
+      // Monolith footprint covers the crossroads tile (27,20) and the cell above.
+      final m = mono.single;
+      final mx = (m['x'] as num) / 32;
+      final my = (m['y'] as num) / 32;
+      final mw = (m['width'] as num) / 32;
+      final mh = (m['height'] as num) / 32;
+      expect(mx, 27);
+      expect(my, 19);
+      expect(mw, 1);
+      expect(mh, 2);
+
+      // Six standing_stone props on the props layer.
+      final tmj = jsonDecode(File('assets/images/maps/world.tmj').readAsStringSync()) as Map;
+      final ts = (tmj['tilesets'] as List).first as Map;
+      final first = ts['firstgid'] as int;
+      final stoneTid = {
+        for (final t in (ts['tiles'] as List).cast<Map>())
+          if ({
+                for (final p in (t['properties'] as List? ?? []))
+                  p['name'] as String: p['value'],
+              }['prop'] ==
+              'standing_stone')
+            t['id'] as int,
+      }.single;
+      final props = (tmj['layers'] as List).firstWhere((l) => l['name'] == 'props') as Map;
+      final w = props['width'] as int;
+      final h = props['height'] as int;
+      final data = (props['data'] as List).cast<int>();
+      final want = stoneTid + first;
+      final placed = <(int, int)>[];
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          if (data[y * w + x] == want) placed.add((x, y));
+        }
+      }
+      expect(placed, hasLength(6));
+      expect(placed.toSet(), {
+        (27, 16),
+        (30, 17),
+        (30, 22),
+        (27, 23),
+        (24, 22),
+        (24, 17),
+      });
+    });
+
+    test('stones light one-per-animal; monolith needs all six', () {
+      expect(friendshipStonesLitCount(), 0);
+      expect(friendshipMonolithLit(), isFalse);
+      for (var i = 0; i < creatureOrder.length; i++) {
+        expect(friendshipStoneLit(i), isFalse);
+      }
+
+      Bonds.befriend('glowmoth');
+      expect(friendshipStoneLit(0), isTrue);
+      expect(friendshipStonesLitCount(), 1);
+      expect(friendshipMonolithLit(), isFalse);
+
+      Bonds.befriend('vinefox');
+      Bonds.befriend('stoneturtle');
+      expect(friendshipStonesLitCount(), 3);
+      expect(friendshipStoneLit(1), isTrue);
+      expect(friendshipStoneLit(2), isTrue);
+      expect(friendshipStoneLit(3), isFalse);
+
+      for (final id in creatureOrder) {
+        Bonds.befriend(id);
+      }
+      expect(friendshipStonesLitCount(), 6);
+      expect(friendshipMonolithLit(), isTrue);
+    });
+
+    test('each stone has a distinct soft-aura colour', () {
+      final colors = {for (var i = 0; i < 6; i++) friendshipStoneColor(i)};
+      expect(colors, hasLength(6));
+    });
+  });
+}
