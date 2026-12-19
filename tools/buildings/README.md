@@ -90,7 +90,7 @@ const buildingDefs = <String, BuildingDef>{   // generated from buildings_v2/<na
   final d = buildingDefs[id] ?? (throw ArgumentError('Unknown building "$id"'));
   final topLeft = p.position - Vector2(0, d.h);          // tile objects are anchored bottom-left
   return GameDecorationWithCollision.withSprite(
-    sprite: Sprite.load('maps/buildings/$id.png'),
+    sprite: MapAssetsManager.getFutureSprite('maps/buildings/$id.png'),
     position: topLeft,
     size: Vector2(d.w, d.h),
     collisions: [RectangleHitbox(
