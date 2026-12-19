@@ -48,6 +48,22 @@ extension DroneKindParse on DroneKind {
         DroneKind.sniper => 3,
         DroneKind.shield => 4,
       };
+
+  /// Short combat read label (HUD / aggro tag / kill confirm).
+  String get readLabel => switch (this) {
+        DroneKind.scout => 'SCOUT',
+        DroneKind.sniper => 'SNIPER',
+        DroneKind.shield => 'SHIELD',
+        DroneKind.swarm => 'SWARM',
+      };
+
+  /// Visible wind-up before the strike lands — dodge window for the skill loop.
+  double get strikeWindup => switch (this) {
+        DroneKind.sniper => 0.55,
+        DroneKind.scout => 0.28,
+        DroneKind.shield => 0.35,
+        DroneKind.swarm => 0.18,
+      };
 }
 
 /// Enemy levels: kind danger + map tier (woods soft → core hard).
@@ -217,9 +233,16 @@ class UECDrone extends GameDecoration {
   /// Pulse-shot / Anchor slow: seconds left at reduced move speed.
   double _slowT = 0;
   double _slowFactor = 0.45;
+  /// White hit flash (seconds left).
+  double _hitFlash = 0;
+  /// Attack telegraph: seconds left before the strike commits.
+  double _windupLeft = 0;
+  /// Aim vector while winding (updated toward the player).
+  Vector2 _windupAim = Vector2.zero();
   bool get isDead => _health <= 0;
   int get maxHealth => _maxHp;
   bool get isHushed => _hushed > 0;
+  bool get isWindingUp => _windupLeft > 0;
   double get _speedMult => _slowT > 0 ? _slowFactor : 1.0;
 
   void applyHush(double seconds) {
@@ -291,6 +314,11 @@ class UECDrone extends GameDecoration {
   final _spritePaint = Paint()..filterQuality = FilterQuality.none;
   TextPainter? _levelTp;
   int? _levelTpFor;
+  TextPainter? _kindTp;
+  final _telePaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round;
+  final _teleFill = Paint();
 
   @override
   Future<void> onLoad() async {
@@ -331,6 +359,9 @@ class UECDrone extends GameDecoration {
     if (isDead || amount <= 0) return;
     _shieldRegen = 0;
     _shieldRegenAcc = 0;
+    _hitFlash = max(_hitFlash, 0.12);
+    // Interrupt wind-up so Phase/dodge read as cancelling the strike.
+    _windupLeft = 0;
     if (knockbackDir != null) {
       _applyKnockback(knockbackDir, scale: knockbackScale);
     }
@@ -345,7 +376,14 @@ class UECDrone extends GameDecoration {
       }
     }
     _health -= amount;
-    DamageNumber.spawn(this, top, amount, DamageNumberStyle.dealt);
+    final killing = _health <= 0;
+    DamageNumber.spawn(
+      this,
+      top,
+      amount,
+      DamageNumberStyle.dealt,
+      killingBlow: killing,
+    );
   }
 
   void _applyKnockback(Vector2 dir, {double scale = 1.0}) {
@@ -396,13 +434,17 @@ class UECDrone extends GameDecoration {
         if (nest != null && nest.isNotEmpty) Quests.onNestDroneKilled(nest);
         Quests.onDroneKilled(SaveService.data.regionId);
       }
-      gameRef.add(ExplosionEffect(position.clone()));
+      gameRef.add(ExplosionEffect(
+        position.clone(),
+        kindColor: _stats.aggroColor,
+      ));
       removeFromParent();
       return;
     }
     super.update(dt);
     _pulse += dt * (kind == DroneKind.swarm ? 5.0 : 3.5);
     _attackTimer = max(0, _attackTimer - dt);
+    _hitFlash = max(0, _hitFlash - dt);
     _hushed = max(0, _hushed - dt);
     _slowT = max(0, _slowT - dt);
     if (_slowT <= 0) _slowFactor = 0.45;
@@ -453,6 +495,7 @@ class UECDrone extends GameDecoration {
 
     if (isHushed) {
       _state = _DroneState.patrol;
+      _windupLeft = 0;
       if (_knockback.length < 50) _act(dt, toPlayer, dist);
     } else {
       _updateState(dist);
@@ -461,6 +504,7 @@ class UECDrone extends GameDecoration {
         _act(dt, toPlayer, dist);
       }
     }
+    _tickWindup(dt, toPlayer);
     if (_knockback.length2 > 0.25) {
       _move(_knockback * dt);
       _knockback.scale(exp(-14 * dt));
@@ -513,29 +557,51 @@ class UECDrone extends GameDecoration {
         if (toPlayer.length > 1) {
           _move(-toPlayer.normalized() * _stats.speed * _speedMult * 1.1 * dt);
         }
-        if (_attackTimer <= 0 && dist <= _stats.attackRadius) {
-          _fireOrMelee(toPlayer);
+        if (_attackTimer <= 0 &&
+            !isWindingUp &&
+            dist <= _stats.attackRadius) {
+          _beginStrike(toPlayer);
         }
       case _DroneState.attack:
         if (kind == DroneKind.sniper) {
-          // Hold position and fire.
-          if (_attackTimer <= 0) _fireOrMelee(toPlayer);
+          // Hold position; telegraph then fire.
+          if (_attackTimer <= 0 && !isWindingUp) _beginStrike(toPlayer);
         } else {
           // Keep closing during cooldown — standing still at attackRadius looks
-          // like the AI stalled mid-charge.
+          // like the AI stalled mid-charge. Freeze while winding so the tell reads.
           const strikeRange = 20.0;
-          if (dist > strikeRange && toPlayer.length > 1) {
+          if (!isWindingUp &&
+              dist > strikeRange &&
+              toPlayer.length > 1) {
             _move(toPlayer.normalized() * _stats.speed * _speedMult * dt);
           }
-          if (_attackTimer <= 0) _fireOrMelee(toPlayer);
+          if (_attackTimer <= 0 && !isWindingUp) _beginStrike(toPlayer);
         }
     }
   }
 
-  void _fireOrMelee(Vector2 toPlayer) {
+  void _beginStrike(Vector2 toPlayer) {
+    if (toPlayer.length < 1) return;
+    _windupAim = toPlayer.clone();
+    _windupLeft = kind.strikeWindup;
+  }
+
+  void _tickWindup(double dt, Vector2 toPlayer) {
+    if (_windupLeft <= 0) return;
+    if (toPlayer.length > 1) _windupAim = toPlayer.clone();
+    _windupLeft = max(0, _windupLeft - dt);
+    if (_windupLeft > 0) return;
+    _commitStrike(_windupAim);
+  }
+
+  void _commitStrike(Vector2 toPlayer) {
     if (kind == DroneKind.sniper) {
-      if (toPlayer.length < 1) return;
-      final origin = position + size / 2 - Vector2.all(EnemyBullet.bulletSize / 2);
+      if (toPlayer.length < 1) {
+        _attackTimer = _stats.attackCooldown;
+        return;
+      }
+      final origin =
+          position + size / 2 - Vector2.all(EnemyBullet.bulletSize / 2);
       gameRef.add(EnemyBullet(origin, toPlayer, damage: _damage));
       _attackTimer = _stats.attackCooldown;
       return;
@@ -555,14 +621,17 @@ class UECDrone extends GameDecoration {
         ? const Color(0xFF88CC88)
         : (aggro ? _stats.aggroColor : _stats.idleColor);
 
+    if (isWindingUp) _paintTelegraph(canvas, Offset(cx, cy), r, col);
+
     // Kind-coloured aura (soft green while HUSHed) — radial glow, no blur.
     final auraR = r + (kind == DroneKind.shield && _shield > 0 ? 14 : 11);
+    final windBoost = isWindingUp ? 0.18 : 0.0;
     paintSoftAura(
       canvas,
       Offset(cx, cy),
       auraR,
       col,
-      coreAlpha: 0.22 + sin(_pulse) * 0.08,
+      coreAlpha: 0.22 + sin(_pulse) * 0.08 + windBoost,
       paint: _auraPaint,
     );
 
@@ -576,9 +645,13 @@ class UECDrone extends GameDecoration {
     final sprite = _hover?.getSprite() ?? _sprite;
     if (sprite != null) {
       final s = _stats.spriteSize;
+      final flash = _hitFlash > 0;
+      final tint = flash
+          ? Colors.white
+          : Color.lerp(Colors.white, col, aggro ? 0.25 : 0.0)!;
       _spritePaint.colorFilter = ColorFilter.mode(
-        Color.lerp(Colors.white, col, aggro ? 0.25 : 0.0)!,
-        BlendMode.modulate,
+        tint,
+        flash ? BlendMode.srcATop : BlendMode.modulate,
       );
       sprite.render(
         canvas,
@@ -640,6 +713,30 @@ class UECDrone extends GameDecoration {
     final lvTop = _maxShield > 0 ? barY - 4 : barY;
     lvTp.paint(canvas, Offset(cx - lvTp.width / 2, lvTop - lvTp.height - 1));
 
+    // Aggro kind tag so scout / sniper / shield / swarm read at a glance.
+    if (aggro) {
+      _kindTp ??= TextPainter(
+        text: TextSpan(
+          text: kind.readLabel,
+          style: TextStyle(
+            color: _stats.aggroColor,
+            fontSize: 7,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.6,
+            shadows: const [
+              Shadow(color: Colors.black87, blurRadius: 2, offset: Offset(0, 1)),
+            ],
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final kt = _kindTp!;
+      kt.paint(
+        canvas,
+        Offset(cx - kt.width / 2, lvTop - lvTp.height - kt.height - 1),
+      );
+    }
+
     if (GameDebug.isOn) {
       final tileX = (absolutePosition.x / 32).toStringAsFixed(0);
       final tileY = (absolutePosition.y / 32).toStringAsFixed(0);
@@ -649,5 +746,35 @@ class UECDrone extends GameDecoration {
         Offset(cx, lvTop - lvTp.height - 12),
       );
     }
+  }
+
+  void _paintTelegraph(Canvas canvas, Offset center, double r, Color col) {
+    final progress =
+        (1.0 - (_windupLeft / kind.strikeWindup)).clamp(0.0, 1.0);
+    if (kind == DroneKind.sniper) {
+      // Aim laser toward the player — clear dodge cue before the pulse.
+      final aim = _windupAim;
+      if (aim.length2 < 1) return;
+      final dir = aim.normalized();
+      final end = Offset(
+        center.dx + dir.x * min(aim.length, _stats.attackRadius),
+        center.dy + dir.y * min(aim.length, _stats.attackRadius),
+      );
+      _telePaint
+        ..color = col.withValues(alpha: 0.25 + 0.45 * progress)
+        ..strokeWidth = 1.2 + 1.6 * progress;
+      canvas.drawLine(center, end, _telePaint);
+      _teleFill.color = col.withValues(alpha: 0.35 + 0.4 * progress);
+      canvas.drawCircle(end, 2.5 + progress * 2, _teleFill);
+      return;
+    }
+    // Melee: expanding hazard disc under the drone.
+    final teleR = r + 6 + progress * 10;
+    _telePaint
+      ..color = col.withValues(alpha: 0.35 + 0.4 * progress)
+      ..strokeWidth = 1.8;
+    canvas.drawCircle(center, teleR, _telePaint);
+    _teleFill.color = col.withValues(alpha: 0.08 + 0.12 * progress);
+    canvas.drawCircle(center, teleR, _teleFill);
   }
 }

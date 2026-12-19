@@ -44,7 +44,8 @@ class Progression {
   Progression._();
 
   /// Player level required before Phase Step (combat Space) unlocks.
-  static const int phaseUnlockLevel = 3;
+  /// Phase (dodge dash) early so the combat skill loop starts in the Woods.
+  static const int phaseUnlockLevel = 2;
   /// Player level required before Pulse (combat Q) unlocks.
   static const int pulseUnlockLevel = 5;
   /// Player level required before Ward (combat F) unlocks.
@@ -301,6 +302,16 @@ class Progression {
           .round(),
     );
     Bonds.addGlimmer(glimmerGain);
+    // Kind-coloured kill confirm, then loot/XP pops.
+    MmoFeedback.pushPop(
+      '${kind.readLabel} DOWN',
+      color: switch (kind) {
+        DroneKind.scout => const Color(0xFFFF4444),
+        DroneKind.sniper => const Color(0xFFFF6622),
+        DroneKind.shield => const Color(0xFF33AAFF),
+        DroneKind.swarm => const Color(0xFFFFCC33),
+      },
+    );
     MmoFeedback.pushPop('+$glimmerGain ◆', color: const Color(0xFF88DDFF));
     grantXp(xpGain);
 

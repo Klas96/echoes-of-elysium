@@ -77,8 +77,10 @@ class SentinelDrone extends GameDecoration {
   bool get isHushed => _hushed > 0;
   double _slowT = 0;
   double _slowFactor = 0.45;
+  double _hitFlash = 0;
   double get _speedMult => _slowT > 0 ? _slowFactor : 1.0;
   final _auraPaint = Paint();
+  final _spritePaint = Paint()..filterQuality = FilterQuality.none;
 
   void applyHush(double seconds) {
     if (isDead || combatSuppressed) return;
@@ -388,16 +390,26 @@ class SentinelDrone extends GameDecoration {
     if (knockbackDir != null && knockbackDir.length2 > 1e-8) {
       _knockback = knockbackDir.normalized() * (70 * knockbackScale);
     }
+    _hitFlash = max(_hitFlash, 0.14);
     _health = (_health - amount).clamp(0, maxHealth);
+    final killing = _health <= 0;
     DamageNumber.spawn(
-        this, position + Vector2(size.x / 2, 0), amount, DamageNumberStyle.dealt);
+      this,
+      position + Vector2(size.x / 2, 0),
+      amount,
+      DamageNumberStyle.dealt,
+      killingBlow: killing,
+    );
     _setPhase(phaseForHpRatio(_health / maxHealth));
-    if (_health <= 0 && !_deathFired) {
+    if (killing && !_deathFired) {
       _deathFired = true;
       _clearAdds();
       SentinelArena.instance?.open();
       Progression.onSentinelKilled(enemyLevel: enemyLevel);
-      gameRef.add(ExplosionEffect(position.clone()));
+      gameRef.add(ExplosionEffect(
+        position.clone(),
+        kindColor: const Color(0xFFFF6622),
+      ));
       Future.microtask(onDefeated);
       removeFromParent();
     }
@@ -525,6 +537,7 @@ class SentinelDrone extends GameDecoration {
     super.update(dt);
     _pulse += dt * 4.5;
     _meleeTimer = max(0, _meleeTimer - dt);
+    _hitFlash = max(0, _hitFlash - dt);
     _hushed = max(0, _hushed - dt);
     _slowT = max(0, _slowT - dt);
     _phaseFlash = max(0, _phaseFlash - dt);
@@ -626,11 +639,17 @@ class SentinelDrone extends GameDecoration {
 
     if (_sprite != null) {
       const s = spriteSize;
+      if (_hitFlash > 0) {
+        _spritePaint.colorFilter =
+            const ColorFilter.mode(Colors.white, BlendMode.srcATop);
+      } else {
+        _spritePaint.colorFilter = null;
+      }
       _sprite!.render(
         canvas,
         position: Vector2(cx - s / 2, cy - s / 2),
         size: Vector2.all(s),
-        overridePaint: Paint()..filterQuality = FilterQuality.none,
+        overridePaint: _spritePaint,
       );
     }
 
