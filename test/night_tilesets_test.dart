@@ -25,19 +25,15 @@ void main() {
       expect(NightTilesets.shouldBeNight(DayCycle.nightEnd), isFalse);
     });
 
-    test('apply skips full cache walk while night state is stable (EOE-118)', () {
+    test('apply skips while night state and spriteCache size are stable (EOE-119)',
+        () {
       NightTilesets.reset();
-      // Without loaded sheets apply is a no-op, but catch-up counters still
-      // advance so the probe can call sync every frame cheaply.
-      expect(NightTilesets.catchUpEveryFrames, 60);
-      for (var i = 0; i < NightTilesets.catchUpEveryFrames - 1; i++) {
+      // Without loaded sheets apply is a no-op; probe can call sync every frame.
+      for (var i = 0; i < 120; i++) {
         NightTilesets.apply(false);
       }
-      // Still under the catch-up threshold — next call should not force work
-      // just because frames elapsed; state unchanged is enough.
-      NightTilesets.apply(false);
-      NightTilesets.apply(true); // transition clears catch-up
-      NightTilesets.apply(true);
+      NightTilesets.apply(true); // transition
+      NightTilesets.apply(true); // stable — no frame-timed hitch
       NightTilesets.reset();
     });
 
