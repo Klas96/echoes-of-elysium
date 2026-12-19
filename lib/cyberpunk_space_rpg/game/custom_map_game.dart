@@ -2846,6 +2846,8 @@ class GameHudState extends State<GameHud> {
               // whole top HUD (HP/XP) disappears.
               // Hard-pixel HP/XP track — square corners, opaque ink, 1px rim.
               // Capsule BorderRadius looked soft next to 32×32 combat art.
+              // heightFactor: 1 is required — Align alone gives ColoredBox loose
+              // height, so the fill collapses to 0px (empty track after #194).
               Widget statusBar({
                 required double fill,
                 required Color color,
@@ -2860,12 +2862,11 @@ class GameHudState extends State<GameHud> {
                       BorderSide(color: Color(0xFF1A2030), width: 1),
                     ),
                   ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FractionallySizedBox(
-                      widthFactor: fill.clamp(0, 1),
-                      child: ColoredBox(color: color),
-                    ),
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: fill.clamp(0.0, 1.0),
+                    heightFactor: 1.0,
+                    child: ColoredBox(color: color),
                   ),
                 );
               }
