@@ -189,6 +189,11 @@ class Adventure {
   /// Extra victory paragraphs when key clues shaped the ending.
   static String get endingCoda {
     final parts = <String>[];
+    if (flag('voss_stood_down') || hasClue('voss_resignation')) {
+      parts.add(
+        'Voss\'s open-channel confession still hangs in the colony net: countermand, Core package, resignation. '
+        'The Nest will remember that a UEC commander chose a people over his clearance — and paid for it on the record.');
+    }
     if (readUecOrders) {
       parts.add(
         'The Station Seven orders stay on your slate — not as a weapon, but as proof that fear already wrote UEC policy once.');
@@ -337,6 +342,14 @@ class Adventure {
       body:
           'He is not erasing history for sport. He is choosing the living over the dead — and he believes you will bury another colony.',
       where: 'City · Voss',
+    ),
+    ClueDef(
+      id: 'voss_resignation',
+      title: 'Open Channel · Voss',
+      body:
+          'UEC Command record: countermand of the Gaia wipe, Core evidence attached, commission resigned. '
+          'He chose a people over his clearance — and put both on the record, knowing Earth would try him for it.',
+      where: 'Core · Ending A',
     ),
     ClueDef(
       id: 'uec_orders',

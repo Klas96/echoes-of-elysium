@@ -73,6 +73,8 @@ void main() {
     expect(Memories.found, 5);
     expect(Memories.endingLine, contains('fully online'));
     expect(Memories.endingVoss, contains('stand down'));
+    expect(Memories.endingVoss, contains('resigns his commission'));
+    expect(Memories.endingLine, contains('resigns'));
   });
 
   test('fewer than five: ending B', () {
@@ -83,6 +85,7 @@ void main() {
     expect(Memories.endingLine, startsWith('Mission complete'));
     expect(Memories.endingVoss, contains('another fleet'));
     expect(Memories.endingVoss, contains('caution'));
+    expect(Memories.endingVoss, isNot(contains('resigns')));
   });
 
   test('adventure clues deepen ending A and the victory coda', () {
@@ -95,9 +98,23 @@ void main() {
     expect(Memories.endingVoss, contains('field-terminal'));
     expect(Memories.endingVoss, contains('archive draft'));
     expect(Memories.endingVoss, contains('murdering a civilization'));
-    expect(Memories.endingLine, contains('choosings'));
+    expect(Memories.endingVoss, contains('open UEC channel'));
+    expect(Memories.endingLine, contains('commission'));
     expect(Adventure.endingCoda, contains('Station Seven orders'));
     expect(Adventure.endingCoda, contains('archive draft'));
+  });
+
+  test('Voss stand-down price lands in coda and journal clue', () {
+    for (var i = 0; i < 5; i++) {
+      Memories.claimNext();
+    }
+    Adventure.setFlag('voss_stood_down');
+    Adventure.discover('voss_resignation');
+    expect(Adventure.hasClue('voss_resignation'), isTrue);
+    expect(Adventure.byId('voss_resignation')?.title, contains('Open Channel'));
+    expect(Adventure.endingCoda, contains('open-channel confession'));
+    expect(Adventure.endingCoda, contains('resignation'));
+    expect(Adventure.endingCoda, contains('paid for it'));
   });
 
   test('woods: two fragments + the boulder open the road; city fragments never do', () {

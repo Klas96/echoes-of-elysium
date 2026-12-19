@@ -235,7 +235,9 @@ class Memories {
       final buf = StringBuffer(
           'He had treated Gaia like Station Seven — a lattice to erase before it ate a colony. '
           'The full Core proves otherwise: a people who refused war, chose to merge one by one, and left a living key in you. '
-          'Wiping her would mean murdering a civilization to quiet his fear. So he orders every drone to stand down.');
+          'Wiping her would mean murdering a civilization to quiet his fear. So he orders every drone to stand down — '
+          'then puts the countermand and the Core package on open UEC channel and resigns his commission, '
+          'knowing Earth will try him for it.');
       if (Adventure.readUecOrders) {
         buf.write(
             ' Your field-terminal readout leaves him no room to call that fear theoretical.');
@@ -255,12 +257,12 @@ class Memories {
   static String get endingLine {
     if (allFound) {
       if (Adventure.openedArchive && Adventure.readUecOrders) {
-        return 'Gaia is fully online — choosings, names, and proof. The colony lives.';
+        return 'Gaia is fully online — choosings, names, and proof. Voss paid with his commission.';
       }
       if (Adventure.openedArchive) {
-        return 'Gaia is fully online — including the record of who chose. The colony lives.';
+        return 'Gaia is fully online — including who chose. Voss paid with his commission.';
       }
-      return 'Gaia is fully online. The colony lives — and so do the Aetherians.';
+      return 'Gaia is fully online. Voss stands down — and resigns on the record.';
     }
     if (Adventure.readUecOrders) {
       return 'Mission complete. Gaia is online; Voss has seen his own orders. The story is still unfinished.';
