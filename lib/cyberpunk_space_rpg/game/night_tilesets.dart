@@ -11,7 +11,8 @@ import '../creatures/day_cycle.dart';
 /// restores the day image. Same src rects / collision — only pixels change.
 ///
 /// Light-fixture tiles stay day-bright in the night sheets so lanterns still
-/// read as lit without a HUD redraw over Kaela. Glow cookies stay in-world.
+/// read as lit without a HUD redraw over Kaela. Building night twins restore
+/// window/lamp/neon pixels the same way. Glow cookies stay in-world.
 class NightTilesets {
   NightTilesets._();
 
@@ -24,7 +25,9 @@ class NightTilesets {
     'maps/tilesets/junkyard.png': 'maps/tilesets/junkyard_night.png',
   };
 
-  /// Building props (individual tile images in the `buildings` tileset).
+  /// Building props (individual images). Loaded through
+  /// [MapAssetsManager.getFutureSprite] so [apply] can retarget them —
+  /// plain [Sprite.load] never enters [MapAssetsManager.spriteCache].
   static const buildings = <String, String>{
     'maps/buildings/apartment_block.png':
         'maps/buildings/apartment_block_night.png',

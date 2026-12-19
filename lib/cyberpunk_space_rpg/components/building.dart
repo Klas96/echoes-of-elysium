@@ -1,4 +1,5 @@
 import 'package:bonfire/bonfire.dart';
+import 'package:bonfire/map/util/map_assets_manager.dart';
 import 'package:flutter/material.dart';
 
 import '../audio/sfx_manager.dart';
@@ -6,6 +7,7 @@ import '../creatures/bonds.dart';
 import '../creatures/interaction.dart';
 import '../game/adventure.dart';
 import '../game/game_state.dart';
+import '../game/night_tilesets.dart';
 import '../interiors/room_scene.dart';
 import '../interiors/room_services.dart';
 
@@ -53,7 +55,9 @@ class Building extends GameDecorationWithCollision with Interactable {
 
   Building(Vector2 position, {required this.id, required this.def})
       : super.withSprite(
-          sprite: Sprite.load('maps/buildings/$id.png'),
+          // Via MapAssetsManager so [NightTilesets] can retarget the same
+          // spriteCache entry as map tiles (Sprite.load alone never swaps).
+          sprite: MapAssetsManager.getFutureSprite('maps/buildings/$id.png'),
           position: position,
           size: Vector2(def.w, def.h),
           collisions: [
@@ -80,9 +84,12 @@ class Building extends GameDecorationWithCollision with Interactable {
       );
 
   @override
-  Future<void> onLoad() {
+  Future<void> onLoad() async {
     RoomDay.ensure();
-    return super.onLoad();
+    await super.onLoad();
+    // Late-cached building sprites miss the first night apply; catch up once
+    // the sprite is in MapAssetsManager.spriteCache (EOE-119 growth path).
+    NightTilesets.syncToCycle();
   }
 
   /// Live hitbox from [def.collision] (mask editor / after JSON load).
