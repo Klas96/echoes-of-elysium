@@ -4,6 +4,10 @@
 /// all six settles the Circle of Friends quest (Kinship Charm + glimmer + lore).
 ///
 /// Stone **0** (north, tile 27,16) = **glowmoth** (`creatureOrder[0]`).
+///
+/// Unlit bases use [NightTilesets] (same path as rock_moss / buildings) — atlas
+/// `dynamicAbove` tiles stayed day-bright at night. Lit engraving sheets stay
+/// day-bright on purpose.
 library;
 
 import 'package:bonfire/bonfire.dart';
@@ -11,6 +15,7 @@ import 'package:flutter/material.dart';
 
 import '../audio/sfx_manager.dart';
 import '../game/adventure.dart';
+import '../game/night_tilesets.dart';
 import '../game/quests.dart';
 import 'bonds.dart';
 import 'creature_species.dart';
@@ -50,34 +55,57 @@ int friendshipStonesLitCount() =>
     [for (var i = 0; i < creatureOrder.length; i++) if (friendshipStoneLit(i)) i]
         .length;
 
-/// Hard-pixel lit engraving sheet for satellite standing stones.
+/// Unlit standing-stone sheet (NightTilesets twin at night).
+const friendshipStoneUnlitAsset = 'obstacles/standing_stone.png';
+
+/// Hard-pixel lit engraving sheet for satellite standing stones (always bright).
 const friendshipStoneLitAsset = 'obstacles/standing_stone_lit.png';
 
-/// Hard-pixel lit crystal sheet for the central monolith (1×2).
+/// Unlit monolith sheet (NightTilesets twin at night).
+const friendshipMonolithUnlitAsset = 'obstacles/monolith.png';
+
+/// Hard-pixel lit crystal sheet for the central monolith (1×2, always bright).
 const friendshipMonolithLitAsset = 'obstacles/monolith_lit.png';
 
-/// Draws the lit standing-stone sprite over the map prop when Bonds say so.
-class FriendshipStone extends GameComponent {
+/// Satellite standing stone: night-aware unlit base; lit engraving when bonded.
+class FriendshipStone extends GameDecorationWithCollision {
   final int index;
   bool _lit = false;
+  Sprite? _unlit;
   Sprite? _litSprite;
-  final _paint = Paint()..filterQuality = FilterQuality.none;
 
-  FriendshipStone(Vector2 position, Vector2 size, {required this.index}) {
-    this.position = position;
-    this.size = size;
+  /// From woods tileset tile 208 collision object.
+  static const collider = Rect.fromLTWH(4, 4, 26, 27);
+
+  FriendshipStone(Vector2 position, Vector2 size, {required this.index})
+      : super.withSprite(
+          sprite: NightTilesets.loadSprite(friendshipStoneUnlitAsset),
+          position: position,
+          size: size,
+          collisions: [
+            RectangleHitbox(
+              position: Vector2(collider.left, collider.top),
+              size: Vector2(collider.width, collider.height),
+              isSolid: true,
+              collisionType: CollisionType.passive,
+            ),
+          ],
+        ) {
+    paint.filterQuality = FilterQuality.none;
   }
 
-  /// Above the `dynamicAbove` standing_stone tile so the lit sheet covers it.
   @override
   int get priority => LayerPriority.getComponentPriority(
-        (position.y + size.y).floor() + 2,
+        (position.y + size.y * 0.92).floor(),
       );
 
   @override
   Future<void> onLoad() async {
+    await super.onLoad();
+    _unlit = sprite;
     _litSprite = await Sprite.load(friendshipStoneLitAsset);
-    return super.onLoad();
+    NightTilesets.syncToCycle();
+    _syncLit();
   }
 
   @override
@@ -95,33 +123,46 @@ class FriendshipStone extends GameComponent {
 
   void _syncLit() {
     final next = friendshipStoneLit(index);
-    if (next != _lit) _lit = next;
-  }
-
-  @override
-  void render(Canvas canvas) {
-    if (!_lit) return;
-    final s = _litSprite;
-    if (s == null) return;
-    s.render(canvas, size: size, overridePaint: _paint);
+    _lit = next;
+    final nextSprite = _lit ? _litSprite : _unlit;
+    if (nextSprite != null) sprite = nextSprite;
   }
 }
 
-/// Draws the lit monolith sprite when all six woods creatures are friends.
+/// Central monolith: night-aware unlit base; lit crystal when all six are friends.
 /// Interactable: cold-stone hint until lit; READ/TOUCH settles or re-reads lore.
-class FriendshipMonolith extends GameComponent with Interactable {
+class FriendshipMonolith extends GameDecorationWithCollision with Interactable {
   bool _lit = false;
+  Sprite? _unlit;
   Sprite? _litSprite;
-  final _paint = Paint()..filterQuality = FilterQuality.none;
 
-  FriendshipMonolith(Vector2 position, Vector2 size) {
-    this.position = position;
-    this.size = size;
+  /// Woods tiles 209 + 225 collision objects (top + bottom of the 1×2).
+  static const colliders = [
+    Rect.fromLTWH(6, 3, 22, 29),
+    Rect.fromLTWH(6, 32, 22, 31),
+  ];
+
+  FriendshipMonolith(Vector2 position, Vector2 size)
+      : super.withSprite(
+          sprite: NightTilesets.loadSprite(friendshipMonolithUnlitAsset),
+          position: position,
+          size: size,
+          collisions: [
+            for (final r in colliders)
+              RectangleHitbox(
+                position: Vector2(r.left, r.top),
+                size: Vector2(r.width, r.height),
+                isSolid: true,
+                collisionType: CollisionType.passive,
+              ),
+          ],
+        ) {
+    paint.filterQuality = FilterQuality.none;
   }
 
   @override
   int get priority => LayerPriority.getComponentPriority(
-        (position.y + size.y).floor() + 2,
+        (position.y + size.y * 0.92).floor(),
       );
 
   @override
@@ -172,8 +213,11 @@ class FriendshipMonolith extends GameComponent with Interactable {
 
   @override
   Future<void> onLoad() async {
+    await super.onLoad();
+    _unlit = sprite;
     _litSprite = await Sprite.load(friendshipMonolithLitAsset);
-    return super.onLoad();
+    NightTilesets.syncToCycle();
+    _syncLit();
   }
 
   @override
@@ -199,14 +243,8 @@ class FriendshipMonolith extends GameComponent with Interactable {
 
   void _syncLit() {
     final next = friendshipMonolithLit();
-    if (next != _lit) _lit = next;
-  }
-
-  @override
-  void render(Canvas canvas) {
-    if (!_lit) return;
-    final s = _litSprite;
-    if (s == null) return;
-    s.render(canvas, size: size, overridePaint: _paint);
+    _lit = next;
+    final nextSprite = _lit ? _litSprite : _unlit;
+    if (nextSprite != null) sprite = nextSprite;
   }
 }

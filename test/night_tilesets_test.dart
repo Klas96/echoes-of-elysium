@@ -15,13 +15,21 @@ void main() {
       }
       expect(NightTilesets.sheets.length, 5);
       expect(NightTilesets.buildings.length, 7);
-      expect(NightTilesets.props.length, 18);
+      expect(NightTilesets.props.length, 20);
       expect(
         NightTilesets.props.containsKey('obstacles/sweetroot_stump_plain.png'),
         isTrue,
       );
       expect(
         NightTilesets.props.containsKey('obstacles/rock_moss.png'),
+        isTrue,
+      );
+      expect(
+        NightTilesets.props.containsKey('obstacles/standing_stone.png'),
+        isTrue,
+      );
+      expect(
+        NightTilesets.props.containsKey('obstacles/monolith.png'),
         isTrue,
       );
     });
