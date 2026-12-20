@@ -24,6 +24,7 @@ import '../components/story_gate.dart';
 import '../components/ambient_prop_fx.dart';
 import '../components/lamp_light.dart';
 import 'well_rested.dart';
+import '../audio/audio_lifecycle.dart';
 import '../audio/audio_unlock.dart';
 import '../audio/music_manager.dart';
 import '../creatures/bonds.dart';
@@ -1076,24 +1077,31 @@ class _CustomMapGameState extends State<CustomMapGame> with WidgetsBindingObserv
     // (EOE-86 — MusicManager also mutes + drops focus; see pauseForAppLifecycle).
     // Also clear WASD — browsers drop KeyUp on tab switch, which left Kaela
     // walking forever (and off the map).
+    //
+    // Do NOT pause audio on inactive — see [shouldPauseGameAudio] (EOE-151).
+    if (shouldPauseGameAudio(state)) {
+      // Fire-and-forget: flag flips synchronously inside MusicManager before
+      // the first await, so in-flight play() cannot restart audible BGM.
+      MusicManager().pauseForAppLifecycle();
+      SfxManager().pauseForAppLifecycle();
+      GameInput.onFocusLost();
+      if (_activeGame != null) {
+        SaveService.saveNow();
+      }
+      return;
+    }
     switch (state) {
       case AppLifecycleState.inactive:
-      case AppLifecycleState.paused:
-      case AppLifecycleState.hidden:
-      case AppLifecycleState.detached:
-        // Fire-and-forget: flag flips synchronously inside MusicManager before
-        // the first await, so in-flight play() cannot restart audible BGM.
-        MusicManager().pauseForAppLifecycle();
-        SfxManager().pauseForAppLifecycle();
         GameInput.onFocusLost();
-        if (state != AppLifecycleState.inactive && _activeGame != null) {
-          SaveService.saveNow();
-        }
         break;
       case AppLifecycleState.resumed:
         MusicManager().resumeForAppLifecycle();
         SfxManager().resumeForAppLifecycle();
         GameInput.onFocusGained();
+        break;
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.detached:
         break;
     }
   }
