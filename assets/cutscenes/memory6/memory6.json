@@ -1,0 +1,53 @@
+{
+  "id": "memory6",
+  "trigger": "picking up the Frost Hollow ridge memory shard",
+  "size": [
+    1280,
+    720
+  ],
+  "note": "Same format as the other memory flashbacks. No text in images; subtitles in the lower fifth.",
+  "pan_format": "[zoom, centerX 0-1, centerY 0-1]",
+  "panelDuration": 7.0,
+  "crossfade": 0.8,
+  "panels": [
+    {
+      "image": "memory6_p1.webp",
+      "pan": {
+        "from": [1.0, 0.5, 0.5],
+        "to": [1.08, 0.52, 0.42]
+      },
+      "lines": [
+        {
+          "speaker": "AETHERIAN",
+          "text": "The hollow stayed shut until the animals trusted the path."
+        }
+      ]
+    },
+    {
+      "image": "memory6_p2.webp",
+      "pan": {
+        "from": [1.06, 0.48, 0.55],
+        "to": [1.0, 0.5, 0.5]
+      },
+      "lines": [
+        {
+          "speaker": "AETHERIAN",
+          "text": "Snow does not erase a name. It only keeps it quiet."
+        }
+      ]
+    },
+    {
+      "image": "memory6_p3.webp",
+      "pan": {
+        "from": [1.0, 0.5, 0.48],
+        "to": [1.07, 0.5, 0.55]
+      },
+      "lines": [
+        {
+          "speaker": "KAELA",
+          "text": "The woods remembered this place. I can hear it under the ice."
+        }
+      ]
+    }
+  ]
+}

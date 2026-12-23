@@ -183,6 +183,21 @@ void main() {
     expect(Memories.found, 1, reason: 'only once');
   });
 
+  test('Frost Hollow ridge shard claims its own memory and leaves the five-story queue', () {
+    expect(Memories.titleFor(6), 'Snow Keeps the Names');
+    Memories.onFrostShardPicked();
+    expect(Memories.has(6), isTrue);
+    expect(Memories.found, 0, reason: 'story memories stay unclaimed');
+    expect(Memories.next, 1);
+    expect(Memories.allFound, isFalse);
+    Memories.onFrostShardPicked();
+    expect(Memories.has(6), isTrue);
+    expect(SaveService.data.flag('cutscene:memory6'), isTrue);
+    Memories.onFragmentPicked();
+    expect(Memories.has(1), isTrue);
+    expect(Memories.found, 1);
+  });
+
   testWidgets('a flashback pauses the game and resumes it when skipped', (tester) async {
     late BuildContext ctx;
     await tester.pumpWidget(MaterialApp(

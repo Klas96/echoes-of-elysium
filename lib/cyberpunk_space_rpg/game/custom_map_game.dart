@@ -869,7 +869,12 @@ Map<String, ObjectBuilder> _mapObjects(String mapId) => {
             collectRadius: gate.isEmpty ? FragmentPickup.defaultCollectRadius : 40,
             onCollected: () {
           SaveService.data.collected.add(id);
-          Memories.onFragmentPicked();
+          final memory = int.tryParse((p.others['memory'] ?? '').toString());
+          if (memory == Memories.frostMemory) {
+            Memories.onFrostShardPicked();
+          } else {
+            Memories.onFragmentPicked();
+          }
         });
       },
       'health': (p) {

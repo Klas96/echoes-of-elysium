@@ -844,6 +844,7 @@ class _JournalPanelState extends State<_JournalPanel> {
           animation: Memories.foundNotifier,
           builder: (_, __) {
             final found = Memories.found;
+            final frostFound = Memories.has(Memories.frostMemory);
             final storySeen = [
               for (final id in StoryBeats.titles.keys)
                 if (Cutscenes.seen(id)) id,
@@ -855,13 +856,13 @@ class _JournalPanelState extends State<_JournalPanel> {
                     style: const TextStyle(
                         color: _inkDark, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 2)),
                 const SizedBox(height: 10),
-                if (found == 0)
+                if (found == 0 && !frostFound)
                   const Text(
                     'No memories yet. Seek glowing fragments across Elysium.',
                     style: TextStyle(color: _inkSoft, fontSize: 12, height: 1.55),
                   )
                 else
-                  for (var i = 1; i <= Memories.total; i++)
+                  for (var i = 1; i <= Memories.journalTotal; i++)
                     _JournalMemoryRow(
                       index: i,
                       unlocked: Memories.has(i),
@@ -1014,7 +1015,7 @@ class _JournalMemoryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final roman = ['I', 'II', 'III', 'IV', 'V'][index - 1];
+    final roman = ['I', 'II', 'III', 'IV', 'V', 'VI'][index - 1];
     return _JournalReplayRow(
       leading: roman,
       title: unlocked ? Memories.titleFor(index) : '??????',
