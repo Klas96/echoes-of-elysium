@@ -2862,7 +2862,7 @@ class GameHudState extends State<GameHud> {
         child: SafeArea(
           bottom: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            padding: HudLayout.topHudPadding(),
             child: LayoutBuilder(builder: (context, box) {
               final screen = MediaQuery.sizeOf(context);
               final trackerWidth = HudLayout.trackerMaxWidth(box.maxWidth);
