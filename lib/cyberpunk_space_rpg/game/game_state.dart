@@ -17,7 +17,6 @@ import 'save_service.dart';
 class GameState {
   static final objective = ValueNotifier<String>('');
   static final fragmentsCollected = ValueNotifier<int>(0);
-
   /// Memory fragments 1-2 are in the woods; both (plus the fallen boulder
   /// pushed aside) open the road south (the other three memories are
   /// optional, see Memories).
@@ -28,8 +27,7 @@ class GameState {
   /// gates, so all three Woods friends are needed.
   static const woodsBoulder = 'woods_boulder';
   static bool get woodsExitEarned =>
-      fragmentsCollected.value >= fragmentsRequired &&
-      Gates.isOpen(woodsBoulder);
+      fragmentsCollected.value >= fragmentsRequired && Gates.isOpen(woodsBoulder);
 
   static bool _wired = false;
   static void _wire() {
@@ -49,12 +47,10 @@ class GameState {
     }
     portalUnlocked.value = true;
     _advance(1, _l1Portal);
-    GameToast.show('ROAD SOUTH',
-        body: woodsGoal.exitOpens, color: const Color(0xFF66FFAA), seconds: 4);
+    GameToast.show('ROAD SOUTH', body: woodsGoal.exitOpens, color: const Color(0xFF66FFAA), seconds: 4);
     _refresh();
     _progress();
   }
-
   static final portalUnlocked = ValueNotifier<bool>(false);
 
   /// Shown when the game is finished.
@@ -117,9 +113,8 @@ class GameState {
   static int get level => _level;
   static int get step => _step;
 
-  static int levelForMap(String mapId) => mapIds.entries
-      .firstWhere((e) => e.value == mapId, orElse: () => mapIds.entries.first)
-      .key;
+  static int levelForMap(String mapId) =>
+      mapIds.entries.firstWhere((e) => e.value == mapId, orElse: () => mapIds.entries.first).key;
 
   /// Copies the objective state into the save record.
   static void writeTo(SaveData d) {
@@ -171,8 +166,7 @@ class GameState {
     // already earned: fragments taken, friends made, the road south open.
     // A fresh game has none of these, so it still starts at Gaia.
     final d = SaveService.data;
-    final taken =
-        d.collected.where((c) => c.startsWith('world:fragment:')).length;
+    final taken = d.collected.where((c) => c.startsWith('world:fragment:')).length;
     fragmentsCollected.value = taken.clamp(0, fragmentsRequired);
     portalUnlocked.value = d.flag('portalUnlocked:world') || woodsExitEarned;
     _step = portalUnlocked.value
@@ -349,8 +343,7 @@ class GameState {
         }
         if (_step >= _l1Fragments || Gates.goalSet('woods')) {
           // Friends first: while a closed gate still waits for its creature.
-          final waiting = gatesIn('woods').any(
-              (g) => !Gates.isOpen(g.id) && !Bonds.isBefriended(g.creature));
+          final waiting = gatesIn('woods').any((g) => !Gates.isOpen(g.id) && !Bonds.isBefriended(g.creature));
           if (waiting) return Gates.tracker('woods');
           if (fragmentsCollected.value < fragmentsRequired) {
             return '${Gates.tracker('woods')} · memory fragments '
@@ -406,22 +399,18 @@ class GameState {
           return 'Activate Core (${Memories.progressLabel}) — or seek missing memories';
         }
         if (Memories.allFound) {
-          return _step >= _l4Gaia
-              ? 'Speak with Gaia at the dais'
-              : 'Enter Gaia\'s Core';
+          return _step >= _l4Gaia ? 'Speak with Gaia at the dais' : 'Enter Gaia\'s Core';
         }
         return _step >= _l4Gaia
             ? 'Speak with Gaia · memories ${Memories.progressLabel}'
             : 'Core ahead · memories ${Memories.progressLabel}';
       case 5:
-        return job ??
-            'Mira\'s stall (trade glimmer) · job board · west road → City';
+        return job ?? 'Mira\'s stall (trade glimmer) · job board · west road → City';
       case 6:
         return job ??
             'Elias\'s junk stall (sell / trash salvage) · crane west · east road → City';
       case 7:
-        return job ??
-            'Frost Hollow · ice shard, ridge shard · south path → Woods';
+        return job ?? 'Frost Hollow · ice shard, ridge shard · south path → Woods';
     }
     return '';
   }

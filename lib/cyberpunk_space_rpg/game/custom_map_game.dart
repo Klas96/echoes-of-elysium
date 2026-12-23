@@ -5,8 +5,7 @@ import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kDebugMode, TargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:bonfire/bonfire.dart';
-import 'package:bonfire/map/tiled/builder/tiled_world_builder.dart'
-    show ObjectBuilder;
+import 'package:bonfire/map/tiled/builder/tiled_world_builder.dart' show ObjectBuilder;
 import '../components/custom_player.dart';
 import '../components/custom_map.dart';
 import '../components/portal_component.dart';
@@ -228,16 +227,12 @@ NpcDialogue _ashaDialogue() {
       ],
     );
   }
-  final hasKey =
-      Bonds.hasItem('uec_override') || Bonds.usedItem('uec_override');
+  final hasKey = Bonds.hasItem('uec_override') || Bonds.usedItem('uec_override');
   // The Woods goal (brief-woods-befriend-gates): Asha sets it at her camp
   // until the woods have let Kaela through. Last line, so the voice lines
   // above keep their order.
   final woodsGoalLine = [
-    if (GameState.level == 1 &&
-        !GameState.portalUnlocked.value &&
-        !Gates.allOpen('woods'))
-      woodsGoal.goalLine,
+    if (GameState.level == 1 && !GameState.portalUnlocked.value && !Gates.allOpen('woods')) woodsGoal.goalLine,
   ];
   final ringDone = Quests.status('friendship_ring') == QuestStatus.turnedIn;
   final ringLine = [
@@ -700,8 +695,7 @@ List<Vector2> _eliasPatrol(Vector2 tiledTopLeft) {
 /// property `pid`, so saves made before the move still find it.
 String _pickupId(String mapId, String kind, TiledObjectProperties p) {
   final pid = (p.others['pid'] ?? '').toString();
-  final at =
-      pid.isNotEmpty ? pid : '${p.position.x.round()}_${p.position.y.round()}';
+  final at = pid.isNotEmpty ? pid : '${p.position.x.round()}_${p.position.y.round()}';
   return '$mapId:$kind:$at';
 }
 
@@ -742,8 +736,7 @@ Map<String, ObjectBuilder> _mapObjects(String mapId) => {
       'mapexit': (p) {
         final dest = _destLevel((p.others['dest'] ?? '').toString());
         if (dest == null) {
-          throw ArgumentError(
-              'mapexit on $mapId needs dest=woods|city|town|ruins|core|works|winter');
+          throw ArgumentError('mapexit on $mapId needs dest=woods|city|town|ruins|core|works|winter');
         }
         final entry = (p.others['entry'] ?? 'north').toString().toLowerCase();
         final unlockKind = (p.others['unlock'] ?? '').toString();
@@ -781,8 +774,7 @@ Map<String, ObjectBuilder> _mapObjects(String mapId) => {
                   : null,
           openSpritePath: null,
           beforeExit: () {
-            final region =
-                GameState.regionIds[GameState.levelForMap(mapId)] ?? '';
+            final region = GameState.regionIds[GameState.levelForMap(mapId)] ?? '';
             if (!Gates.wantsFarewell(region)) return null;
             return () => _regionFarewell(region);
           },
@@ -805,8 +797,7 @@ Map<String, ObjectBuilder> _mapObjects(String mapId) => {
         final name = (p.others['name'] ?? '').toString().toLowerCase();
         final sprite = (p.others['sprite'] ?? name).toString().toLowerCase();
         // EOE-110: Elias walks a short loop around the Canal Works salvage stall.
-        final patrol =
-            name == 'elias' ? _eliasPatrol(p.position) : const <Vector2>[];
+        final patrol = name == 'elias' ? _eliasPatrol(p.position) : const <Vector2>[];
         return NpcCharacter(p.position,
             dialogueOf: () => _dialogueFor(mapId, name),
             spritePath: 'sprites/npc_$sprite.png',
@@ -814,8 +805,7 @@ Map<String, ObjectBuilder> _mapObjects(String mapId) => {
             patrol: patrol);
       },
       'examine': (p) {
-        final id =
-            (p.others['id'] ?? _pickupId(mapId, 'examine', p)).toString();
+        final id = (p.others['id'] ?? _pickupId(mapId, 'examine', p)).toString();
         final clueId = () {
           final c = (p.others['clue'] ?? '').toString();
           return c.isEmpty ? null : c;
@@ -859,8 +849,7 @@ Map<String, ObjectBuilder> _mapObjects(String mapId) => {
           text: (p.others['text'] ?? '...').toString(),
           clueId: clueId,
           requiresItem: requiresItem,
-          consumeItem:
-              p.others['consume'] == true || p.others['consume'] == 'true',
+          consumeItem: p.others['consume'] == true || p.others['consume'] == 'true',
           setFlag: setFlag,
           giveItem: giveItem,
           completeQuest: completeQuest,
@@ -877,9 +866,8 @@ Map<String, ObjectBuilder> _mapObjects(String mapId) => {
         if (gate == 'woods_grotto') return _Gone();
         return FragmentPickup(p.position,
             hidden: gate.isEmpty ? null : () => !Gates.isOpen(gate),
-            collectRadius: gate.isEmpty
-                ? FragmentPickup.defaultCollectRadius
-                : 40, onCollected: () {
+            collectRadius: gate.isEmpty ? FragmentPickup.defaultCollectRadius : 40,
+            onCollected: () {
           SaveService.data.collected.add(id);
           final memory = int.tryParse((p.others['memory'] ?? '').toString());
           if (memory == Memories.frostMemory) {
@@ -914,8 +902,9 @@ Map<String, ObjectBuilder> _mapObjects(String mapId) => {
       // Rectangle = spawn area (designer draws it). Destructible pad at centre.
       'dronespawn': (p) {
         final customId = (p.others['id'] ?? '').toString();
-        final id =
-            customId.isNotEmpty ? customId : _pickupId(mapId, 'dronespawn', p);
+        final id = customId.isNotEmpty
+            ? customId
+            : _pickupId(mapId, 'dronespawn', p);
         if (SaveService.data.collected.contains(id)) return _Gone();
         final nestRaw = (p.others['nest'] ?? '').toString();
         final nestId = nestRaw.isEmpty || nestRaw == 'false'
@@ -966,10 +955,8 @@ Map<String, ObjectBuilder> _mapObjects(String mapId) => {
       'friendshipmonolith': (p) => FriendshipMonolith(p.position, p.size),
       'sentinel': (p) => SaveService.data.flag('sentinelDefeated')
           ? _Gone()
-          : SentinelDrone(p.position,
-              onDefeated: StoryBeats.onSentinelDefeated),
-      'checkpoint': (p) =>
-          Checkpoint(p.position, label: (p.others['label'] ?? '').toString()),
+          : SentinelDrone(p.position, onDefeated: StoryBeats.onSentinelDefeated),
+      'checkpoint': (p) => Checkpoint(p.position, label: (p.others['label'] ?? '').toString()),
       // --- M2: creatures and ability-gated secrets (woods) ---
       'creature': (p) {
         final id = (p.others['species'] ?? '').toString();
@@ -983,29 +970,20 @@ Map<String, ObjectBuilder> _mapObjects(String mapId) => {
       'boulder': (p) => Boulder(p.position, p.size,
           id: _pickupId(mapId, 'boulder', p),
           push: Vector2(_numProp(p, 'pushX'), _numProp(p, 'pushY')) * 32),
-      'darkzone': (p) =>
-          DarkZone(p.position, p.size, id: _pickupId(mapId, 'darkzone', p)),
+      'darkzone': (p) => DarkZone(p.position, p.size, id: _pickupId(mapId, 'darkzone', p)),
       'glyph': (p) => GlyphTablet(p.position,
-          id: _pickupId(mapId, 'glyph', p),
-          glyph: (p.others['glyph'] ?? '').toString()),
+          id: _pickupId(mapId, 'glyph', p), glyph: (p.others['glyph'] ?? '').toString()),
       'stash': (p) => GlimmerStash(p.position,
-          id: _pickupId(mapId, 'stash', p),
-          amount: _numProp(p, 'glimmer', 10).round()),
+          id: _pickupId(mapId, 'stash', p), amount: _numProp(p, 'glimmer', 10).round()),
       'hidden': (p) => BuriedItem(p.position,
-          id: _pickupId(mapId, 'hidden', p),
-          amount: _numProp(p, 'glimmer', 10).round()),
-      'hiddenpath': (p) =>
-          HiddenPath(p.position, p.size, id: _pickupId(mapId, 'hiddenpath', p)),
+          id: _pickupId(mapId, 'hidden', p), amount: _numProp(p, 'glimmer', 10).round()),
+      'hiddenpath': (p) => HiddenPath(p.position, p.size, id: _pickupId(mapId, 'hiddenpath', p)),
       // Main-route ability gates (brief-woods-befriend-gates)
-      'abilitygate': (p) =>
-          buildAbilityGate(
-              (p.others['gate'] ?? '').toString(), p.position, p.size) ??
-          _Gone(),
+      'abilitygate': (p) => buildAbilityGate((p.others['gate'] ?? '').toString(), p.position, p.size) ?? _Gone(),
       'stump': (p) => SweetrootStump(p.position, p.size),
       'rock_moss': (p) => RockMoss(p.position, p.size),
       'sweetroot': (p) => SweetrootDrop(p.position),
-      'pebble': (p) =>
-          RiverPebble(p.position, id: _pickupId(mapId, 'pebble', p)),
+      'pebble': (p) => RiverPebble(p.position, id: _pickupId(mapId, 'pebble', p)),
       'moonflower': (p) => Moonflower(p.position),
       // Tile objects: Tiled anchors them bottom-left, so x/y is the sprite's
       // bottom-left corner.
@@ -1070,8 +1048,7 @@ class _PlayerSpawn extends GameComponent {
       player.position = at != null ? Vector2(at.x, at.y) : position.clone();
       player.respawnPoint = cp != null ? Vector2(cp.x, cp.y) : position.clone();
       CustomPlayer.healthNotifier.value =
-          (save.health ?? CustomPlayer.maxHealth)
-              .clamp(1, CustomPlayer.maxHealth);
+          (save.health ?? CustomPlayer.maxHealth).clamp(1, CustomPlayer.maxHealth);
     } else {
       final side = Travel.takePendingEntry();
       final edge = side == null ? null : MapEntryPoint.bySide[side];
@@ -1096,8 +1073,7 @@ class CustomMapGame extends StatefulWidget {
   State<CustomMapGame> createState() => _CustomMapGameState();
 }
 
-class _CustomMapGameState extends State<CustomMapGame>
-    with WidgetsBindingObserver {
+class _CustomMapGameState extends State<CustomMapGame> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
@@ -1153,8 +1129,7 @@ class _CustomMapGameState extends State<CustomMapGame>
       title: 'Echoes of Elysium',
       theme: ThemeData(primarySwatch: Colors.blue),
       builder: (context, child) {
-        if (HudLayout.isTouch || child == null)
-          return child ?? const SizedBox.shrink();
+        if (HudLayout.isTouch || child == null) return child ?? const SizedBox.shrink();
         final mq = MediaQuery.of(context);
         return MediaQuery(
           data: mq.copyWith(
@@ -1177,7 +1152,8 @@ class _CustomMapGameState extends State<CustomMapGame>
 class IntroScreen extends StatelessWidget {
   const IntroScreen({super.key});
 
-  static const _brief = 'Year 2387 · Elysium Colony\n\n'
+  static const _brief =
+      'Year 2387 · Elysium Colony\n\n'
       'You are Kaela Osei. A routine orbital pass on Gaia — the planet\'s caretaker AI — '
       'answered back on your neural channel. The diagnostic skiff died under you. '
       'You woke in the wreckage in the Whispering Woods.\n\n'
@@ -1213,11 +1189,9 @@ class IntroScreen extends StatelessWidget {
                     letterSpacing: compact ? 4 : 6,
                   )),
               const SizedBox(height: 8),
-              const Text(
-                  'A story of AI, nature, and the echoes of a lost world',
+              const Text('A story of AI, nature, and the echoes of a lost world',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                      color: Colors.white38, fontSize: 13, letterSpacing: 1)),
+                  style: TextStyle(color: Colors.white38, fontSize: 13, letterSpacing: 1)),
             ],
           );
 
@@ -1225,8 +1199,7 @@ class IntroScreen extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 560),
             padding: EdgeInsets.all(compact ? 16 : 24),
             decoration: BoxDecoration(
-              border:
-                  Border.all(color: const Color(0xFF00FFCC).withOpacity(0.3)),
+              border: Border.all(color: const Color(0xFF00FFCC).withOpacity(0.3)),
               borderRadius: BorderRadius.circular(8),
               color: Colors.white.withOpacity(0.03),
             ),
@@ -1260,9 +1233,7 @@ class IntroScreen extends StatelessWidget {
                           Text(_saveSummary(SaveService.data),
                               textAlign: TextAlign.center,
                               style: const TextStyle(
-                                  color: Colors.white38,
-                                  fontSize: 12,
-                                  letterSpacing: 1)),
+                                  color: Colors.white38, fontSize: 12, letterSpacing: 1)),
                           SizedBox(height: compact ? 12 : 16),
                           _CyberButton(
                             label: 'BEGIN JOURNEY',
@@ -1285,17 +1256,13 @@ class IntroScreen extends StatelessWidget {
                         ),
                 ),
                 SizedBox(height: compact ? 12 : 20),
-                Text(
-                    _isTouch
+                Text(_isTouch
                         ? 'Tap to move · tap foe to shoot · WASD optional'
                         : kDebugMode
                             ? 'Click pathfind · click foe / T shoot · WASD · Esc · J · I · ` · F2 jump · ⇧click tile'
                             : 'Click pathfind · click foe / T to shoot · WASD · Esc Menu · J · I',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                        color: Colors.white24,
-                        fontSize: 11,
-                        letterSpacing: 1.2)),
+                    style: TextStyle(color: Colors.white24, fontSize: 11, letterSpacing: 1.2)),
                 const SizedBox(height: 10),
                 const AppVersionLabel(),
               ],
@@ -1365,9 +1332,7 @@ const _regionNames = {
 String _saveSummary(SaveData d) {
   final region = _regionNames[d.regionId] ?? d.regionId;
   final mins = (d.playTimeSeconds / 60).floor();
-  final time = mins < 1
-      ? ''
-      : (mins < 60 ? '  ·  ${mins}m' : '  ·  ${mins ~/ 60}h ${mins % 60}m');
+  final time = mins < 1 ? '' : (mins < 60 ? '  ·  ${mins}m' : '  ·  ${mins ~/ 60}h ${mins % 60}m');
   return '$region$time';
 }
 
@@ -1434,8 +1399,7 @@ Future<void> _debugWarp(BuildContext context, DebugPlace place) async {
         g.camera.moveToPlayer();
       }
     }
-    GameToast.show('DEBUG JUMP',
-        body: place.label, compact: true, color: const Color(0xFF00FF88));
+    GameToast.show('DEBUG JUMP', body: place.label, compact: true, color: const Color(0xFF00FF88));
     return;
   }
 
@@ -1501,9 +1465,7 @@ Future<void> _debugEnterInterior(BonfireGameInterface game, String id) async {
     return;
   }
   GameToast.show('DEBUG JUMP',
-      body: 'No $id on this map',
-      compact: true,
-      color: const Color(0xFFFF6688));
+      body: 'No $id on this map', compact: true, color: const Color(0xFFFF6688));
 }
 
 /// Invisible overlay: [MapEdgeExit] queued a walk-off; travel immediately.
@@ -1557,8 +1519,8 @@ Future<bool> _confirmCoreActivation(BuildContext context) async {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    DialogChrome.speakerLabel('MEMORIES INCOMPLETE', accent,
-                        compact: compact),
+                    DialogChrome.speakerLabel(
+                        'MEMORIES INCOMPLETE', accent, compact: compact),
                     SizedBox(height: compact ? 8 : 10),
                     Text(
                       'You carry ${Memories.progressLabel} Aetherian memories.\n'
@@ -1662,22 +1624,19 @@ Future<void> _confirmNewGame(BuildContext context) async {
         side: BorderSide(color: const Color(0xFF00FFCC).withValues(alpha: 0.6)),
       ),
       title: const Text('Begin a new journey?',
-          style: TextStyle(
-              color: Color(0xFF00FFCC), fontSize: 18, letterSpacing: 1)),
+          style: TextStyle(color: Color(0xFF00FFCC), fontSize: 18, letterSpacing: 1)),
       content: const Text(
           'Your saved journey will be replaced by a fresh start in the woods.',
           style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.5)),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('KEEP MY SAVE',
-              style: TextStyle(color: Colors.white54)),
+          child: const Text('KEEP MY SAVE', style: TextStyle(color: Colors.white54)),
         ),
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(true),
           child: const Text('START OVER',
-              style: TextStyle(
-                  color: Color(0xFF00FFCC), fontWeight: FontWeight.bold)),
+              style: TextStyle(color: Color(0xFF00FFCC), fontWeight: FontWeight.bold)),
         ),
       ],
     ),
@@ -1703,9 +1662,7 @@ void _snapshot(SaveData d) {
     final pos = p.isRespawning && cp != null ? cp : p.position;
     d.player = SavePoint(pos.x, pos.y);
     d.checkpoint = cp == null ? null : SavePoint(cp.x, cp.y);
-    d.health = p.isRespawning
-        ? CustomPlayer.maxHealth
-        : CustomPlayer.healthNotifier.value;
+    d.health = p.isRespawning ? CustomPlayer.maxHealth : CustomPlayer.healthNotifier.value;
   }
 }
 
@@ -1723,8 +1680,7 @@ Future<void> _regionFarewell(String region) async {
       portrait: 'assets/images/sprites/npc_gaia.png',
       seconds: 3.4);
   await Future<void>.delayed(const Duration(milliseconds: 3400));
-  GameToast.show('KAELA',
-      body: goal.farewellKaela, color: const Color(0xFF66DDFF), seconds: 2.4);
+  GameToast.show('KAELA', body: goal.farewellKaela, color: const Color(0xFF66DDFF), seconds: 2.4);
   await Future<void>.delayed(const Duration(milliseconds: 2400));
   await SaveService.saveNow();
 }
@@ -1870,9 +1826,7 @@ Future<void> _startLevel(BonfireGameInterface game, int level) async {
   final d = SaveService.data;
   if (Gates.wantsReturnLine(Regions.current, from: arrivedFrom)) {
     Future.delayed(const Duration(milliseconds: 1200), () {
-      GameToast.show('FRIENDS',
-          body: regionGoals[Regions.current]!.returnLine,
-          color: const Color(0xFF66FFAA));
+      GameToast.show('FRIENDS', body: regionGoals[Regions.current]!.returnLine, color: const Color(0xFF66FFAA));
     });
   }
   if (SaveService.resumeObjective && d.mapId == GameState.mapIds[level]) {
@@ -1919,7 +1873,8 @@ Future<void> _startLevel(BonfireGameInterface game, int level) async {
     Future.delayed(const Duration(milliseconds: 900), () {
       GameToast.show(
         'YOUR MISSION',
-        body: 'You woke in the skiff wreck.\n'
+        body:
+            'You woke in the skiff wreck.\n'
             '1) Talk to Gaia (cyan hologram by the crash)\n'
             '2) Find Asha at her camp: the woods need friends\n'
             '3) Collect 2 glowing memory fragments, then walk south to the City\n\n'
@@ -2034,8 +1989,7 @@ void _onDialogueHold() {
 
 void _setPaused(bool on) {
   if (on && Journal.open.value) {
-    Journal.open.value =
-        false; // the pause menu takes over (engine stays paused)
+    Journal.open.value = false; // the pause menu takes over (engine stays paused)
   }
   if (on && Equipment.open.value) {
     Equipment.open.value = false;
@@ -2190,10 +2144,8 @@ class CustomMapGameScreen extends StatelessWidget {
             focusNode: GameInput.focusNode,
             playerControllers: _playerControllers(),
             player: CustomPlayer(Vector2.zero()),
-            map: CustomMap('maps/world.tmj',
-                objectsBuilder: _mapObjects('world')),
-            cameraConfig:
-                CameraConfig(moveOnlyMapArea: true, zoom: HudLayout.worldZoom),
+            map: CustomMap('maps/world.tmj', objectsBuilder: _mapObjects('world')),
+            cameraConfig: CameraConfig(moveOnlyMapArea: true, zoom: HudLayout.worldZoom),
             overlayBuilderMap: {
               'portalReached': (ctx, game) =>
                   _PortalOverlay(game: game, fromLevel: 1),
@@ -2247,10 +2199,8 @@ class Map2GameScreen extends StatelessWidget {
             focusNode: GameInput.focusNode,
             playerControllers: _playerControllers(),
             player: CustomPlayer(Vector2.zero()),
-            map: CustomMap('maps/world2.tmj',
-                objectsBuilder: _mapObjects('world2')),
-            cameraConfig:
-                CameraConfig(moveOnlyMapArea: true, zoom: HudLayout.worldZoom),
+            map: CustomMap('maps/world2.tmj', objectsBuilder: _mapObjects('world2')),
+            cameraConfig: CameraConfig(moveOnlyMapArea: true, zoom: HudLayout.worldZoom),
             overlayBuilderMap: {
               'portalReached': (ctx, game) =>
                   _PortalOverlay(game: game, fromLevel: 2),
@@ -2269,9 +2219,8 @@ class Map2GameScreen extends StatelessWidget {
           // AI Fragment dialogue overlay
           ValueListenableBuilder<String?>(
             valueListenable: AIFragment.activeDialogue,
-            builder: (_, text, __) => text != null
-                ? _DialogueOverlay(text: text)
-                : const SizedBox.shrink(),
+            builder: (_, text, __) =>
+                text != null ? _DialogueOverlay(text: text) : const SizedBox.shrink(),
           ),
           const _NpcDialogueLayer(),
           const TalkPrompt(),
@@ -2309,22 +2258,20 @@ class Map3GameScreen extends StatelessWidget {
         body: Stack(children: [
           BonfireWidget(
             focusNode: GameInput.focusNode,
-            playerControllers: _playerControllers(),
-            player: CustomPlayer(Vector2.zero()),
-            map: CustomMap('maps/world3.tmj',
-                objectsBuilder: _mapObjects('world3')),
-            cameraConfig:
-                CameraConfig(moveOnlyMapArea: true, zoom: HudLayout.worldZoom),
-            overlayBuilderMap: {
-              'portalReached': (ctx, game) =>
-                  _PortalOverlay(game: game, fromLevel: 3),
-              'edgeTravel': (ctx, game) => _EdgeTravelOverlay(game: game),
-            },
-            onReady: (game) async {
-              await _startLevel(game, 3);
-              MusicManager().play('assets/audio/music/Neon_Mirage.mp3');
-            },
-          ),
+              playerControllers: _playerControllers(),
+              player: CustomPlayer(Vector2.zero()),
+              map: CustomMap('maps/world3.tmj', objectsBuilder: _mapObjects('world3')),
+              cameraConfig: CameraConfig(moveOnlyMapArea: true, zoom: HudLayout.worldZoom),
+              overlayBuilderMap: {
+                'portalReached': (ctx, game) =>
+                    _PortalOverlay(game: game, fromLevel: 3),
+                'edgeTravel': (ctx, game) => _EdgeTravelOverlay(game: game),
+              },
+              onReady: (game) async {
+                await _startLevel(game, 3);
+                MusicManager().play('assets/audio/music/Neon_Mirage.mp3');
+              },
+            ),
           _mapPointer(),
           const NightTint(),
           const _Vignette(),
@@ -2365,23 +2312,20 @@ class Map4GameScreen extends StatelessWidget {
         body: Stack(children: [
           BonfireWidget(
             focusNode: GameInput.focusNode,
-            playerControllers: _playerControllers(),
-            player: CustomPlayer(Vector2.zero()),
-            map: CustomMap('maps/world4.tmj',
-                objectsBuilder: _mapObjects('world4')),
-            cameraConfig:
-                CameraConfig(moveOnlyMapArea: true, zoom: HudLayout.worldZoom),
-            overlayBuilderMap: {
-              'portalReached': (ctx, game) =>
-                  _PortalOverlay(game: game, fromLevel: 4),
-              'edgeTravel': (ctx, game) => _EdgeTravelOverlay(game: game),
-            },
-            onReady: (game) async {
-              await _startLevel(game, 4);
-              MusicManager()
-                  .play('assets/audio/music/Echoes_of_the Deep_Mine.mp3');
-            },
-          ),
+              playerControllers: _playerControllers(),
+              player: CustomPlayer(Vector2.zero()),
+              map: CustomMap('maps/world4.tmj', objectsBuilder: _mapObjects('world4')),
+              cameraConfig: CameraConfig(moveOnlyMapArea: true, zoom: HudLayout.worldZoom),
+              overlayBuilderMap: {
+                'portalReached': (ctx, game) =>
+                    _PortalOverlay(game: game, fromLevel: 4),
+                'edgeTravel': (ctx, game) => _EdgeTravelOverlay(game: game),
+              },
+              onReady: (game) async {
+                await _startLevel(game, 4);
+                MusicManager().play('assets/audio/music/Echoes_of_the Deep_Mine.mp3');
+              },
+            ),
           _mapPointer(),
           const NightTint(),
           const _Vignette(),
@@ -2422,22 +2366,20 @@ class Map5GameScreen extends StatelessWidget {
         body: Stack(children: [
           BonfireWidget(
             focusNode: GameInput.focusNode,
-            playerControllers: _playerControllers(),
-            player: CustomPlayer(Vector2.zero()),
-            map: CustomMap('maps/world5.tmj',
-                objectsBuilder: _mapObjects('world5')),
-            cameraConfig:
-                CameraConfig(moveOnlyMapArea: true, zoom: HudLayout.worldZoom),
-            overlayBuilderMap: {
-              'portalReached': (ctx, game) =>
-                  _PortalOverlay(game: game, fromLevel: 5),
-              'edgeTravel': (ctx, game) => _EdgeTravelOverlay(game: game),
-            },
-            onReady: (game) async {
-              await _startLevel(game, 5);
-              MusicManager().play('assets/audio/music/Neon_Mirage.mp3');
-            },
-          ),
+              playerControllers: _playerControllers(),
+              player: CustomPlayer(Vector2.zero()),
+              map: CustomMap('maps/world5.tmj', objectsBuilder: _mapObjects('world5')),
+              cameraConfig: CameraConfig(moveOnlyMapArea: true, zoom: HudLayout.worldZoom),
+              overlayBuilderMap: {
+                'portalReached': (ctx, game) =>
+                    _PortalOverlay(game: game, fromLevel: 5),
+                'edgeTravel': (ctx, game) => _EdgeTravelOverlay(game: game),
+              },
+              onReady: (game) async {
+                await _startLevel(game, 5);
+                MusicManager().play('assets/audio/music/Neon_Mirage.mp3');
+              },
+            ),
           _mapPointer(),
           const NightTint(),
           const _Vignette(),
@@ -2478,10 +2420,8 @@ class Map6GameScreen extends StatelessWidget {
             focusNode: GameInput.focusNode,
             playerControllers: _playerControllers(),
             player: CustomPlayer(Vector2.zero()),
-            map: CustomMap('maps/world6.tmj',
-                objectsBuilder: _mapObjects('world6')),
-            cameraConfig:
-                CameraConfig(moveOnlyMapArea: true, zoom: HudLayout.worldZoom),
+            map: CustomMap('maps/world6.tmj', objectsBuilder: _mapObjects('world6')),
+            cameraConfig: CameraConfig(moveOnlyMapArea: true, zoom: HudLayout.worldZoom),
             overlayBuilderMap: {
               'portalReached': (ctx, game) =>
                   _PortalOverlay(game: game, fromLevel: 6),
@@ -2532,10 +2472,8 @@ class Map7GameScreen extends StatelessWidget {
             focusNode: GameInput.focusNode,
             playerControllers: _playerControllers(),
             player: CustomPlayer(Vector2.zero()),
-            map: CustomMap('maps/world7.tmj',
-                objectsBuilder: _mapObjects('world7')),
-            cameraConfig:
-                CameraConfig(moveOnlyMapArea: true, zoom: HudLayout.worldZoom),
+            map: CustomMap('maps/world7.tmj', objectsBuilder: _mapObjects('world7')),
+            cameraConfig: CameraConfig(moveOnlyMapArea: true, zoom: HudLayout.worldZoom),
             overlayBuilderMap: {
               'portalReached': (ctx, game) =>
                   _PortalOverlay(game: game, fromLevel: 7),
@@ -2596,10 +2534,7 @@ class _NpcDialogueLayerState extends State<_NpcDialogueLayer> {
 
   void _onDialogueChange() {
     final d = NpcCharacter.activeDialogue.value;
-    setState(() {
-      _dialogue = d;
-      _line = 0;
-    });
+    setState(() { _dialogue = d; _line = 0; });
     if (d == null) {
       SfxManager().stopVoice();
       MusicManager().setVolume(1.0);
@@ -2638,10 +2573,7 @@ class _NpcDialogueLayerState extends State<_NpcDialogueLayer> {
     final gift = choice.giveItem;
     if (gift != null && !Bonds.hasItem(gift) && !Bonds.usedItem(gift)) {
       GameToast.show((itemLabels[gift] ?? gift).toUpperCase(),
-          body: 'Key item · Menu → Items (I)',
-          color: const Color(0xFFFFE08A),
-          compact: true,
-          item: gift);
+          body: 'Key item · Menu → Items (I)', color: const Color(0xFFFFE08A), compact: true, item: gift);
     }
     if (choice.setFlag == 'mira_showed_board') {
       choice.apply();
@@ -2847,8 +2779,8 @@ class _MissionTracker extends StatelessWidget {
             color: Colors.transparent,
             child: InkWell(
               key: const ValueKey('hud-tracker-toggle'),
-              onTap: () => HudLayout.trackerCollapsed.value =
-                  !HudLayout.trackerCollapsed.value,
+              onTap: () =>
+                  HudLayout.trackerCollapsed.value = !HudLayout.trackerCollapsed.value,
               borderRadius: BorderRadius.circular(6),
               child: Ink(
                 padding: EdgeInsets.fromLTRB(
@@ -2890,8 +2822,7 @@ class _MissionTracker extends StatelessWidget {
                               ? Icons.keyboard_arrow_down
                               : Icons.keyboard_arrow_up,
                           size: 12,
-                          color:
-                              const Color(0xFFFFE08A).withValues(alpha: 0.85),
+                          color: const Color(0xFFFFE08A).withValues(alpha: 0.85),
                         ),
                       ],
                     ),
@@ -2996,8 +2927,7 @@ class GameHudState extends State<GameHud> {
       // Damage flash overlay (kept soft: calm direction)
       if (CustomPlayer.damageFlash.value)
         IgnorePointer(
-          child:
-              Container(color: const Color(0xFFFF6666).withValues(alpha: 0.12)),
+          child: Container(color: const Color(0xFFFF6666).withValues(alpha: 0.12)),
         ),
       // Top HUD: health + tracker, then the chip row (wraps; icon-only on
       // narrow screens), the well-rested chip and the zone banner, stacked
@@ -3016,215 +2946,208 @@ class GameHudState extends State<GameHud> {
             child: Padding(
               padding: HudLayout.topHudPadding(media),
               child: LayoutBuilder(builder: (context, box) {
-                final screen = MediaQuery.sizeOf(context);
-                final trackerWidth = HudLayout.trackerMaxWidth(box.maxWidth);
-                final maxJobs = HudLayout.trackerJobs(screen);
-                // Wide (landscape): the zone banner sits between health and
-                // tracker so it never covers the middle of the screen.
-                final wide = !HudLayout.narrow(screen);
-                const Widget banner = KeyedSubtree(
-                  key: ValueKey('hud-banner'),
-                  child: ZoneBanner(),
-                );
-                // HP/XP tracks stretch with the chip column (see barCluster).
-                // Do not put Expanded *inside* the bar — that fails layout.
-                // Hard-pixel track — square corners, opaque ink, 1px rim.
-                // heightFactor: 1 is required — loose height collapses ColoredBox
-                // fill to 0px (empty track after #194).
-                Widget statusBar({
-                  required double fill,
-                  required Color color,
-                }) {
-                  final h = HudLayout.statusBarHeight;
-                  return Container(
-                    width: double.infinity,
-                    height: h,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF050814),
-                      border: Border.fromBorderSide(
-                        BorderSide(color: Color(0xFF1A2030), width: 1),
-                      ),
+              final screen = MediaQuery.sizeOf(context);
+              final trackerWidth = HudLayout.trackerMaxWidth(box.maxWidth);
+              final maxJobs = HudLayout.trackerJobs(screen);
+              // Wide (landscape): the zone banner sits between health and
+              // tracker so it never covers the middle of the screen.
+              final wide = !HudLayout.narrow(screen);
+              const Widget banner = KeyedSubtree(
+                key: ValueKey('hud-banner'),
+                child: ZoneBanner(),
+              );
+              // HP/XP tracks stretch with the chip column (see barCluster).
+              // Do not put Expanded *inside* the bar — that fails layout.
+              // Hard-pixel track — square corners, opaque ink, 1px rim.
+              // heightFactor: 1 is required — loose height collapses ColoredBox
+              // fill to 0px (empty track after #194).
+              Widget statusBar({
+                required double fill,
+                required Color color,
+              }) {
+                final h = HudLayout.statusBarHeight;
+                return Container(
+                  width: double.infinity,
+                  height: h,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF050814),
+                    border: Border.fromBorderSide(
+                      BorderSide(color: Color(0xFF1A2030), width: 1),
                     ),
-                    alignment: Alignment.centerLeft,
-                    child: FractionallySizedBox(
-                      widthFactor: fill.clamp(0.0, 1.0),
-                      heightFactor: 1.0,
-                      child: ColoredBox(color: color),
-                    ),
-                  );
-                }
-
-                final healthBlock = KeyedSubtree(
-                  key: const ValueKey('hud-health'),
-                  child: ValueListenableBuilder<int>(
-                    valueListenable: CustomPlayer.healthNotifier,
-                    builder: (_, hp, __) {
-                      final pct = hp / CustomPlayer.maxHealth;
-                      final barColor = pct > 0.5
-                          ? const Color(0xFF00FF88)
-                          : pct > 0.25
-                              ? const Color(0xFFFFAA00)
-                              : const Color(0xFFFF3333);
-                      return ValueListenableBuilder<int>(
-                        valueListenable: Progression.revision,
-                        builder: (_, __, ___) => Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'KAELA  ·  LV ${Progression.level}',
-                              style: TextStyle(
-                                color: Colors.white54,
-                                fontSize: HudLayout.statusLabelFont,
-                                letterSpacing: 2,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            statusBar(fill: pct, color: barColor),
-                            const SizedBox(height: 3),
-                            Text(
-                              '$hp / ${CustomPlayer.maxHealth}',
-                              style: TextStyle(
-                                color: Colors.white38,
-                                fontSize: HudLayout.statusMetaFont,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            statusBar(
-                              fill: Progression.xpProgress,
-                              color: const Color(0xFFFFE08A),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              'XP ${Progression.xp}/${Progression.xpToNext(Progression.level)}'
-                              '${Progression.bonusDamage > 0 ? '  ·  +${Progression.bonusDamage} DMG' : ''}',
-                              style: TextStyle(
-                                color: Colors.white38,
-                                fontSize: HudLayout.statusMetaFont,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+                  ),
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: fill.clamp(0.0, 1.0),
+                    heightFactor: 1.0,
+                    child: ColoredBox(color: color),
                   ),
                 );
+              }
 
-                // Combat loot pops sit with the HP/XP block (not the ability bar).
-                // Landscape: beside the bars so the top row height stays short.
-                // Portrait: under the bars.
-                final popsBlock = ValueListenableBuilder<List<HudPop>>(
-                  valueListenable: MmoFeedback.pops,
-                  builder: (_, items, __) {
-                    if (items.isEmpty) return const SizedBox.shrink();
-                    final maxLines = wide ? 3 : 4;
-                    return Padding(
-                      padding: EdgeInsets.only(
-                          top: wide ? 18 : 4, left: wide ? 8 : 0),
-                      child: IgnorePointer(
-                        child: ConstrainedBox(
-                          key: const ValueKey('hud-pops'),
-                          constraints: BoxConstraints(
-                            maxWidth: HudLayout.popsMaxWidth(screen),
+              final healthBlock = KeyedSubtree(
+                key: const ValueKey('hud-health'),
+                child: ValueListenableBuilder<int>(
+                  valueListenable: CustomPlayer.healthNotifier,
+                  builder: (_, hp, __) {
+                    final pct = hp / CustomPlayer.maxHealth;
+                    final barColor = pct > 0.5
+                        ? const Color(0xFF00FF88)
+                        : pct > 0.25
+                            ? const Color(0xFFFFAA00)
+                            : const Color(0xFFFF3333);
+                    return ValueListenableBuilder<int>(
+                      valueListenable: Progression.revision,
+                      builder: (_, __, ___) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'KAELA  ·  LV ${Progression.level}',
+                            style: TextStyle(
+                              color: Colors.white54,
+                              fontSize: HudLayout.statusLabelFont,
+                              letterSpacing: 2,
+                            ),
                           ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              for (final p in items.reversed.take(maxLines))
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 1),
-                                  child: Text(
-                                    p.text,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: MmoFeedback.popStyle(p.color,
-                                        fontSize: 11),
-                                  ),
-                                ),
-                            ],
+                          const SizedBox(height: 4),
+                          statusBar(fill: pct, color: barColor),
+                          const SizedBox(height: 3),
+                          Text(
+                            '$hp / ${CustomPlayer.maxHealth}',
+                            style: TextStyle(
+                              color: Colors.white38,
+                              fontSize: HudLayout.statusMetaFont,
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 8),
+                          statusBar(
+                            fill: Progression.xpProgress,
+                            color: const Color(0xFFFFE08A),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            'XP ${Progression.xp}/${Progression.xpToNext(Progression.level)}'
+                            '${Progression.bonusDamage > 0 ? '  ·  +${Progression.bonusDamage} DMG' : ''}',
+                            style: TextStyle(
+                              color: Colors.white38,
+                              fontSize: HudLayout.statusMetaFont,
+                            ),
+                          ),
+                        ],
                       ),
                     );
                   },
-                );
+                ),
+              );
 
-                // Wide: fixed cluster width (shared by bars + chips). Portrait:
-                // Expanded fills the space beside the tracker. Avoid IntrinsicWidth
-                // (Wrap/Row intrinsic passes blew up the HUD — see #194 notes).
-                final clusterW = HudLayout.statusClusterWidth(screen);
-                final chips = Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: CreatureHud(
-                    // Icon/wrap chips inside the cluster so the button row fits
-                    // the same width the bars stretch to.
-                    compact: true,
-                  ),
-                );
-
-                final barCluster = Column(
-                  key: const ValueKey('hud-bar-cluster'),
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    healthBlock,
-                    chips,
-                  ],
-                );
-
-                final statusCluster = wide
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(width: clusterW, child: barCluster),
-                          popsBlock,
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          barCluster,
-                          popsBlock,
-                        ],
-                      );
-
-                return Column(
-                  key: const ValueKey('hud-top'),
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (wide)
-                            statusCluster
-                          else
-                            Expanded(child: statusCluster),
-                          const SizedBox(width: 12),
-                          if (wide) ...[
-                            Expanded(child: banner),
-                            const SizedBox(width: 12),
+              // Combat loot pops sit with the HP/XP block (not the ability bar).
+              // Landscape: beside the bars so the top row height stays short.
+              // Portrait: under the bars.
+              final popsBlock = ValueListenableBuilder<List<HudPop>>(
+                valueListenable: MmoFeedback.pops,
+                builder: (_, items, __) {
+                  if (items.isEmpty) return const SizedBox.shrink();
+                  final maxLines = wide ? 3 : 4;
+                  return Padding(
+                    padding: EdgeInsets.only(top: wide ? 18 : 4, left: wide ? 8 : 0),
+                    child: IgnorePointer(
+                      child: ConstrainedBox(
+                        key: const ValueKey('hud-pops'),
+                        constraints: BoxConstraints(
+                          maxWidth: HudLayout.popsMaxWidth(screen),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final p in items.reversed.take(maxLines))
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 1),
+                                child: Text(
+                                  p.text,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: MmoFeedback.popStyle(p.color, fontSize: 11),
+                                ),
+                              ),
                           ],
-                          KeyedSubtree(
-                            key: const ValueKey('hud-tracker'),
-                            child: _MissionTracker(
-                              maxWidth: trackerWidth,
-                              maxJobs: maxJobs,
-                            ),
-                          ),
-                        ]),
-                    const Align(
-                        alignment: Alignment.centerLeft,
-                        child: WellRestedChip()),
-                    const Align(
-                        alignment: Alignment.centerLeft, child: MealChip()),
-                    const SizedBox(height: 8),
-                    if (!wide) banner,
-                  ],
-                );
-              }),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+
+              // Wide: fixed cluster width (shared by bars + chips). Portrait:
+              // Expanded fills the space beside the tracker. Avoid IntrinsicWidth
+              // (Wrap/Row intrinsic passes blew up the HUD — see #194 notes).
+              final clusterW = HudLayout.statusClusterWidth(screen);
+              final chips = Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: CreatureHud(
+                  // Icon/wrap chips inside the cluster so the button row fits
+                  // the same width the bars stretch to.
+                  compact: true,
+                ),
+              );
+
+              final barCluster = Column(
+                key: const ValueKey('hud-bar-cluster'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  healthBlock,
+                  chips,
+                ],
+              );
+
+              final statusCluster = wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(width: clusterW, child: barCluster),
+                        popsBlock,
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        barCluster,
+                        popsBlock,
+                      ],
+                    );
+
+              return Column(
+                key: const ValueKey('hud-top'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (wide)
+                      statusCluster
+                    else
+                      Expanded(child: statusCluster),
+                    const SizedBox(width: 12),
+                    if (wide) ...[
+                      Expanded(child: banner),
+                      const SizedBox(width: 12),
+                    ],
+                    KeyedSubtree(
+                      key: const ValueKey('hud-tracker'),
+                      child: _MissionTracker(
+                        maxWidth: trackerWidth,
+                        maxJobs: maxJobs,
+                      ),
+                    ),
+                  ]),
+                  const Align(alignment: Alignment.centerLeft, child: WellRestedChip()),
+                  const Align(alignment: Alignment.centerLeft, child: MealChip()),
+                  const SizedBox(height: 8),
+                  if (!wide) banner,
+                ],
+              );
+            }),
             ),
           );
         }),
@@ -3493,8 +3416,7 @@ class _PortalOverlay extends StatelessWidget {
     } else if (returns.length == 1) {
       subtitle = 'Return when you are ready.';
     } else {
-      subtitle =
-          here == null ? 'Choose where to go.' : 'Return to a place you know.';
+      subtitle = here == null ? 'Choose where to go.' : 'Return to a place you know.';
     }
 
     final screen = MediaQuery.sizeOf(context);
@@ -3523,8 +3445,8 @@ class _PortalOverlay extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    DialogChrome.speakerLabel('AETHERIAN GATE', _accent,
-                        compact: compact),
+                    DialogChrome.speakerLabel(
+                        'AETHERIAN GATE', _accent, compact: compact),
                     if (here != null) ...[
                       SizedBox(height: compact ? 4 : 6),
                       Text(
@@ -3535,18 +3457,15 @@ class _PortalOverlay extends StatelessWidget {
                     ],
                     SizedBox(height: compact ? 6 : 8),
                     Text(subtitle,
-                        style:
-                            DialogChrome.bodyStyle(compact: compact, dim: true)
-                                .copyWith(fontSize: compact ? 11.5 : 12.5)),
+                        style: DialogChrome.bodyStyle(compact: compact, dim: true)
+                            .copyWith(fontSize: compact ? 11.5 : 12.5)),
                     SizedBox(height: compact ? 12 : 16),
                     if (empty)
                       Padding(
-                        padding:
-                            EdgeInsets.symmetric(vertical: compact ? 8 : 12),
+                        padding: EdgeInsets.symmetric(vertical: compact ? 8 : 12),
                         child: Text(
                           'No destinations yet.\nFinish this region\'s objective to open the path.',
-                          style: DialogChrome.bodyStyle(
-                              compact: compact, dim: true),
+                          style: DialogChrome.bodyStyle(compact: compact, dim: true),
                         ),
                       ),
                     if (canActivateCore) ...[
@@ -3586,8 +3505,8 @@ class _PortalOverlay extends StatelessWidget {
                           returns.any((d) => d.level == 5)
                               ? 'SIDE PATHS / RETURN'
                               : 'RETURN',
-                          style: DialogChrome.speakerStyle(DialogChrome.mute,
-                                  compact: true)
+                          style: DialogChrome.speakerStyle(
+                                  DialogChrome.mute, compact: true)
                               .copyWith(
                             fontSize: compact ? 9 : 10,
                             letterSpacing: 2,
@@ -3666,8 +3585,8 @@ class _TownPortalOverlay extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    DialogChrome.speakerLabel('LANTERN GATE', _accent,
-                        compact: compact),
+                    DialogChrome.speakerLabel(
+                        'LANTERN GATE', _accent, compact: compact),
                     SizedBox(height: compact ? 6 : 8),
                     Text(
                       'A quiet side path into Lantern Town — Mira\'s market, rest, and gear.',
@@ -3759,8 +3678,7 @@ class _VictoryScreen extends StatelessWidget {
               SizedBox(height: compact ? 8 : 12),
               Text(Memories.endingLine,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: Colors.white38, fontSize: 14, letterSpacing: 1)),
+                  style: const TextStyle(color: Colors.white38, fontSize: 14, letterSpacing: 1)),
             ],
           );
 
@@ -3768,8 +3686,7 @@ class _VictoryScreen extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 520),
             padding: EdgeInsets.all(compact ? 16 : 24),
             decoration: BoxDecoration(
-              border:
-                  Border.all(color: const Color(0xFF00FFCC).withOpacity(0.3)),
+              border: Border.all(color: const Color(0xFF00FFCC).withOpacity(0.3)),
               borderRadius: BorderRadius.circular(8),
               color: Colors.white.withOpacity(0.03),
             ),
@@ -3853,13 +3770,10 @@ class _CyberButton extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
   final Color color;
-
   /// Primary action: stronger fill.
   final bool filled;
-
   /// Stretch to parent width (pause / stacked menus).
   final bool wide;
-
   /// Denser hit targets for talk cards on phone / short screens.
   final bool compact;
   const _CyberButton({
@@ -3985,10 +3899,7 @@ class _CalmLayer extends StatelessWidget {
                         letterSpacing: 2)),
                 SizedBox(height: 10),
                 Text('returning to the last checkpoint',
-                    style: TextStyle(
-                        color: Colors.white30,
-                        fontSize: 11,
-                        letterSpacing: 1.5)),
+                    style: TextStyle(color: Colors.white30, fontSize: 11, letterSpacing: 1.5)),
               ]),
             ),
           ),
@@ -3997,6 +3908,7 @@ class _CalmLayer extends StatelessWidget {
     ]);
   }
 }
+
 
 // ---------------------------------------------------------------------------
 // Interact prompt: shown near an NPC or AI fragment. Tappable (phones have no
@@ -4033,23 +3945,22 @@ class TalkPrompt extends StatelessWidget {
         final talking = NpcCharacter.activeDialogue.value != null ||
             AIFragment.activeDialogue.value != null;
         // Prefer OPEN / EXAMINE when a world interactable is in range.
-        if (talking || InteractionManager.hasEnabledFocus || (!npc && !frag)) {
+        if (talking ||
+            InteractionManager.hasEnabledFocus ||
+            (!npc && !frag)) {
           return const SizedBox.shrink();
         }
         final action = npc ? 'TALK' : 'INTERACT';
         final label = _isTouch ? action : 'E  $action';
         return Positioned(
-          bottom: HudLayout.promptBottom(MediaQuery.sizeOf(context)),
-          left: 0,
-          right: 0,
+          bottom: HudLayout.promptBottom(MediaQuery.sizeOf(context)), left: 0, right: 0,
           child: Center(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _interact,
               child: DialogChrome.promptShell(
                 padding: EdgeInsets.symmetric(
-                    horizontal: _isTouch ? 28 : 14,
-                    vertical: _isTouch ? 14 : 6),
+                    horizontal: _isTouch ? 28 : 14, vertical: _isTouch ? 14 : 6),
                 child: Text(label,
                     key: const ValueKey('hud-talk-prompt'),
                     style: DialogChrome.promptStyle(

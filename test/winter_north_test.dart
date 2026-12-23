@@ -205,8 +205,7 @@ void main() {
     expect(rcy, closeTo(12.2, 0.05));
     final rgid = data[rcy.floor() * w + rcx.floor()].toInt();
     final rtile = tiles[rgid - firstGid]!;
-    expect(tileCollides(rtile), isFalse,
-        reason: 'ridge shard should sit on walkable snow');
+    expect(tileCollides(rtile), isFalse, reason: 'ridge shard should sit on walkable snow');
     expect(
         'world7:fragment:${(ridge['x'] as num).round()}_${(ridge['y'] as num).round()}',
         'world7:fragment:1028_381');

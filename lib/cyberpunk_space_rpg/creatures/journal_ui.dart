@@ -1,5 +1,4 @@
-import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 
 import '../audio/audio_settings.dart';
@@ -21,9 +20,7 @@ import 'creature_species.dart';
 import 'day_cycle.dart';
 import 'interaction.dart';
 
-bool get _isTouch =>
-    defaultTargetPlatform == TargetPlatform.android ||
-    defaultTargetPlatform == TargetPlatform.iOS;
+bool get _isTouch => defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
 
 const _teal = Color(0xFF00FFCC);
 const _ink = Color(0xFF06060F);
@@ -38,7 +35,6 @@ class Journal {
   static const tabSystem = 4;
 
   static final open = ValueNotifier<bool>(false);
-
   /// Bumped when [show] changes tab while already open.
   static final tabTick = ValueNotifier<int>(0);
   static void Function(bool open)? onOpenChanged;
@@ -148,8 +144,7 @@ class CreatureHud extends StatelessWidget {
         valueListenable: DayCycle.time,
         builder: (_, t, __) {
           final night = DayCycle.isNight(t);
-          final icon = Icon(
-              night ? Icons.nightlight_round : Icons.wb_sunny_outlined,
+          final icon = Icon(night ? Icons.nightlight_round : Icons.wb_sunny_outlined,
               size: compact ? HudLayout.chipIcon : HudLayout.chipFont + 1,
               color: night ? const Color(0xFFB8C4FF) : const Color(0xFFFFD27A));
           return Tooltip(
@@ -246,14 +241,9 @@ class WellRestedChip extends StatelessWidget {
         final narrow = MediaQuery.sizeOf(context).width < 440;
         final title = Text('WELL RESTED  ${WellRested.label}',
             style: const TextStyle(
-                color: _gold,
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.2));
-        final bonus = Text(
-            '+${(WellRested.damageBonus * 100).round()}% DMG · REGEN',
-            style: const TextStyle(
-                color: Colors.white54, fontSize: 9, letterSpacing: 0.8));
+                color: _gold, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1.2));
+        final bonus = Text('+${(WellRested.damageBonus * 100).round()}% DMG · REGEN',
+            style: const TextStyle(color: Colors.white54, fontSize: 9, letterSpacing: 0.8));
         return Padding(
           key: const ValueKey('hud-rested'),
           padding: const EdgeInsets.only(top: 6),
@@ -263,14 +253,11 @@ class WellRestedChip extends StatelessWidget {
               const Icon(Icons.bedtime_outlined, size: 11, color: _gold),
               const SizedBox(width: 4),
               if (narrow)
-                Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      title,
-                      const SizedBox(height: 1),
-                      bonus,
-                    ])
+                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  title,
+                  const SizedBox(height: 1),
+                  bonus,
+                ])
               else ...[
                 title,
                 const SizedBox(width: 8),
@@ -353,13 +340,7 @@ class InteractPromptLayer extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: Listenable.merge(
-        [
-          Interaction.info,
-          Interaction.progress,
-          Journal.open,
-          Equipment.open,
-          Shop.open
-        ],
+          [Interaction.info, Interaction.progress, Journal.open, Equipment.open, Shop.open],
       ),
       builder: (_, __) {
         final info = Interaction.info.value;
@@ -382,8 +363,7 @@ class InteractPromptLayer extends StatelessWidget {
                   constraints: const BoxConstraints(maxWidth: 360),
                   child: DialogChrome.promptShell(
                     enabled: false,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (itemIconAsset(info.item) != null) ...[
                         ItemIcon(info.item!, size: 16, dim: true),
@@ -426,8 +406,7 @@ class InteractPromptLayer extends StatelessWidget {
                 constraints: BoxConstraints(maxWidth: screen.width - 32),
                 child: DialogChrome.promptShell(
                   padding: EdgeInsets.symmetric(
-                      horizontal: _isTouch ? 28 : 14,
-                      vertical: _isTouch ? 14 : 6),
+                      horizontal: _isTouch ? 28 : 14, vertical: _isTouch ? 14 : 6),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     Row(mainAxisSize: MainAxisSize.min, children: [
                       if (itemIconAsset(info.item) != null) ...[
@@ -451,8 +430,7 @@ class InteractPromptLayer extends StatelessWidget {
                         child: LinearProgressIndicator(
                           value: Interaction.progress.value,
                           backgroundColor: Colors.white12,
-                          valueColor:
-                              const AlwaysStoppedAnimation(DialogChrome.cyan),
+                          valueColor: const AlwaysStoppedAnimation(DialogChrome.cyan),
                         ),
                       ),
                     ],
@@ -477,72 +455,68 @@ class ToastLayer extends StatelessWidget {
       valueListenable: GameToast.current,
       builder: (_, m, __) {
         if (m == null) {
-          return const Positioned(
-              left: 0, right: 0, bottom: 0, child: SizedBox.shrink());
+          return const Positioned(left: 0, right: 0, bottom: 0, child: SizedBox.shrink());
         }
         final compact = m.compact;
         return Positioned(
-          bottom: HudLayout.toastBottom(MediaQuery.sizeOf(context),
-              compact: compact),
+          bottom: HudLayout.toastBottom(MediaQuery.sizeOf(context), compact: compact),
           left: 12,
           right: 12,
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 220),
             child: Align(
-              key: ValueKey(m.id),
-              alignment: Alignment.bottomCenter,
-              child: GestureDetector(
-                key: const ValueKey('hud-toast'),
-                onTap: () => GameToast.current.value = null,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: compact ? 300 : 340),
-                  child: DialogChrome.toastShell(
-                    accent: m.color,
-                    compact: compact,
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (m.portrait == null &&
-                          itemIconAsset(m.item) != null) ...[
-                        ItemIcon(m.item!, size: compact ? 16 : 32),
-                        SizedBox(width: compact ? 6 : 10),
-                      ],
-                      if (m.portrait != null) ...[
-                        DialogChrome.portrait(m.portrait!,
-                            size: compact ? 36 : 44),
-                        const SizedBox(width: 10),
-                      ],
-                      Flexible(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (m.title.isNotEmpty)
-                              Text(m.title,
-                                  style: DialogChrome.toastTitleStyle(m.color,
-                                      compact: compact)),
-                            if (m.body.isNotEmpty) ...[
-                              if (m.title.isNotEmpty)
-                                SizedBox(height: compact ? 2 : 3),
-                              Text(m.body,
-                                  maxLines: compact ? 2 : 3,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: DialogChrome.toastBodyStyle(
-                                      compact: compact,
-                                      alone: m.title.isEmpty)),
+                    key: ValueKey(m.id),
+                    alignment: Alignment.bottomCenter,
+                    child: GestureDetector(
+                      key: const ValueKey('hud-toast'),
+                      onTap: () => GameToast.current.value = null,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: compact ? 300 : 340),
+                        child: DialogChrome.toastShell(
+                          accent: m.color,
+                          compact: compact,
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            if (m.portrait == null && itemIconAsset(m.item) != null) ...[
+                              ItemIcon(m.item!, size: compact ? 16 : 32),
+                              SizedBox(width: compact ? 6 : 10),
                             ],
-                          ],
+                            if (m.portrait != null) ...[
+                              DialogChrome.portrait(m.portrait!, size: compact ? 36 : 44),
+                              const SizedBox(width: 10),
+                            ],
+                            Flexible(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (m.title.isNotEmpty)
+                                    Text(m.title,
+                                        style: DialogChrome.toastTitleStyle(
+                                            m.color, compact: compact)),
+                                  if (m.body.isNotEmpty) ...[
+                                    if (m.title.isNotEmpty) SizedBox(height: compact ? 2 : 3),
+                                    Text(m.body,
+                                        maxLines: compact ? 2 : 3,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: DialogChrome.toastBodyStyle(
+                                            compact: compact,
+                                            alone: m.title.isEmpty)),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ]),
                         ),
                       ),
-                    ]),
+                    ),
                   ),
-                ),
-              ),
-            ),
           ),
         );
       },
     );
   }
 }
+
 
 /// The creature journal: a handheld field tablet with a grid of entries
 /// (silhouette until seen, sketch when seen, portrait + lore when befriended)
@@ -555,8 +529,7 @@ class JournalOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: Journal.open,
-      builder: (_, open, __) =>
-          open ? const _JournalPanel() : const SizedBox.shrink(),
+      builder: (_, open, __) => open ? const _JournalPanel() : const SizedBox.shrink(),
     );
   }
 }
@@ -570,8 +543,7 @@ class _JournalPanel extends StatefulWidget {
 
 class _JournalPanelState extends State<_JournalPanel> {
   late String _sel = Journal.focus ?? Bonds.active ?? creatureOrder.first;
-  late int _tab =
-      (Journal.focusTab ?? Journal.activeTab).clamp(0, Journal.tabSystem);
+  late int _tab = (Journal.focusTab ?? Journal.activeTab).clamp(0, Journal.tabSystem);
 
   @override
   void initState() {
@@ -616,8 +588,8 @@ class _JournalPanelState extends State<_JournalPanel> {
               child: ValueListenableBuilder<int>(
                 valueListenable: Bonds.revision,
                 builder: (_, __, ___) => LayoutBuilder(builder: (context, box) {
-                  final wide = box.maxWidth > box.maxHeight * 1.15 &&
-                      box.maxWidth >= 560;
+                  final wide =
+                      box.maxWidth > box.maxHeight * 1.15 && box.maxWidth >= 560;
                   return _TabletShell(
                     child: switch (_tab) {
                       Journal.tabQuests => _questsBody(wide: wide),
@@ -768,8 +740,7 @@ class _JournalPanelState extends State<_JournalPanel> {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(
             color: on ? _teal.withValues(alpha: 0.15) : Colors.transparent,
-            border: Border.all(
-                color: on ? _teal : _inkSoft.withValues(alpha: 0.45)),
+            border: Border.all(color: on ? _teal : _inkSoft.withValues(alpha: 0.45)),
             borderRadius: BorderRadius.circular(3),
           ),
           child: Text(label,
@@ -792,8 +763,7 @@ class _JournalPanelState extends State<_JournalPanel> {
   }
 
   Widget _header({bool close = false}) {
-    const count =
-        TextStyle(color: _inkSoft, fontSize: 12, fontWeight: FontWeight.w600);
+    const count = TextStyle(color: _inkSoft, fontSize: 12, fontWeight: FontWeight.w600);
     final jobs = Quests.activeJobs.length;
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(
@@ -801,35 +771,27 @@ class _JournalPanelState extends State<_JournalPanel> {
           const FittedBox(
             fit: BoxFit.scaleDown,
             child: Text('MENU',
-                style: TextStyle(
-                    color: _inkDark,
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 3)),
+                style: TextStyle(color: _inkDark, fontSize: 17, fontWeight: FontWeight.bold, letterSpacing: 3)),
           ),
           const SizedBox(height: 4),
           _tabs(),
           const SizedBox(height: 4),
-          Wrap(
-              spacing: 10,
-              runSpacing: 0,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  Quests.status('friendship_ring') == QuestStatus.turnedIn
-                      ? 'Befriended ${Bonds.befriendedCount}/${Bonds.total} · ring complete'
-                      : 'Befriended ${Bonds.befriendedCount}/${Bonds.total}',
-                  style: count,
-                ),
-                Text('Memories ${Memories.progressLabel}', style: count),
-                Text('Jobs $jobs · ${Quests.turnedInCount} done', style: count),
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  Image.asset('assets/images/ui/crystal_16@2x.png',
-                      width: 14, height: 14, filterQuality: FilterQuality.none),
-                  const SizedBox(width: 3),
-                  Text('${Bonds.glimmer} glimmer', style: count),
-                ]),
-              ]),
+          Wrap(spacing: 10, runSpacing: 0, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text(
+              Quests.status('friendship_ring') == QuestStatus.turnedIn
+                  ? 'Befriended ${Bonds.befriendedCount}/${Bonds.total} · ring complete'
+                  : 'Befriended ${Bonds.befriendedCount}/${Bonds.total}',
+              style: count,
+            ),
+            Text('Memories ${Memories.progressLabel}', style: count),
+            Text('Jobs $jobs · ${Quests.turnedInCount} done', style: count),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Image.asset('assets/images/ui/crystal_16@2x.png',
+                  width: 14, height: 14, filterQuality: FilterQuality.none),
+              const SizedBox(width: 3),
+              Text('${Bonds.glimmer} glimmer', style: count),
+            ]),
+          ]),
         ]),
       ),
       if (close) _closeButton(),
@@ -842,14 +804,9 @@ class _JournalPanelState extends State<_JournalPanel> {
       Expanded(
         child: SingleChildScrollView(
           padding: const EdgeInsets.only(top: 8, bottom: 8, right: 8),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('JOBS',
-                style: TextStyle(
-                    color: _inkDark,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 2)),
+                style: TextStyle(color: _inkDark, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 2)),
             const SizedBox(height: 6),
             if (Quests.activeJobs.isEmpty && Quests.turnedInCount == 0)
               const Text(
@@ -869,8 +826,7 @@ class _JournalPanelState extends State<_JournalPanel> {
                         QuestStatus.turnedIn => 'done',
                         _ => '',
                       }}',
-                      style: const TextStyle(
-                          color: _inkSoft, fontSize: 12, height: 1.4),
+                      style: const TextStyle(color: _inkSoft, fontSize: 12, height: 1.4),
                     ),
                   ),
             ],
@@ -895,52 +851,41 @@ class _JournalPanelState extends State<_JournalPanel> {
             ];
             return SingleChildScrollView(
               padding: const EdgeInsets.only(top: 8, bottom: 8, right: 8),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('COLLECTED  ·  ${Memories.progressLabel}',
-                        style: const TextStyle(
-                            color: _inkDark,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 2)),
-                    const SizedBox(height: 10),
-                    if (found == 0 && !frostFound)
-                      const Text(
-                        'No memories yet. Seek glowing fragments across Elysium.',
-                        style: TextStyle(
-                            color: _inkSoft, fontSize: 12, height: 1.55),
-                      )
-                    else
-                      for (var i = 1; i <= Memories.journalTotal; i++)
-                        _JournalMemoryRow(
-                          index: i,
-                          unlocked: Memories.has(i),
-                          onPlay:
-                              Memories.has(i) ? () => Memories.replay(i) : null,
-                        ),
-                    const SizedBox(height: 18),
-                    const Text('STORY',
-                        style: TextStyle(
-                            color: _inkDark,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 2)),
-                    const SizedBox(height: 10),
-                    if (storySeen.isEmpty)
-                      const Text(
-                        'No story records yet. Reach the City, then defeat the Sentinel, to unlock these briefings.',
-                        style: TextStyle(
-                            color: _inkSoft, fontSize: 12, height: 1.55),
-                      )
-                    else
-                      for (final id in storySeen)
-                        _JournalStoryRow(
-                          title: StoryBeats.titles[id] ?? id,
-                          unlocked: true,
-                          onPlay: () => StoryBeats.replay(id),
-                        ),
-                  ]),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('COLLECTED  ·  ${Memories.progressLabel}',
+                    style: const TextStyle(
+                        color: _inkDark, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 2)),
+                const SizedBox(height: 10),
+                if (found == 0 && !frostFound)
+                  const Text(
+                    'No memories yet. Seek glowing fragments across Elysium.',
+                    style: TextStyle(color: _inkSoft, fontSize: 12, height: 1.55),
+                  )
+                else
+                  for (var i = 1; i <= Memories.journalTotal; i++)
+                    _JournalMemoryRow(
+                      index: i,
+                      unlocked: Memories.has(i),
+                      onPlay: Memories.has(i) ? () => Memories.replay(i) : null,
+                    ),
+                const SizedBox(height: 18),
+                const Text('STORY',
+                    style: TextStyle(
+                        color: _inkDark, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 2)),
+                const SizedBox(height: 10),
+                if (storySeen.isEmpty)
+                  const Text(
+                    'No story records yet. Reach the City, then defeat the Sentinel, to unlock these briefings.',
+                    style: TextStyle(color: _inkSoft, fontSize: 12, height: 1.55),
+                  )
+                else
+                  for (final id in storySeen)
+                    _JournalStoryRow(
+                      title: StoryBeats.titles[id] ?? id,
+                      unlocked: true,
+                      onPlay: () => StoryBeats.replay(id),
+                    ),
+              ]),
             );
           },
         ),
@@ -954,14 +899,9 @@ class _JournalPanelState extends State<_JournalPanel> {
       Expanded(
         child: SingleChildScrollView(
           padding: const EdgeInsets.only(top: 8, bottom: 8, right: 8),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('HUB',
-                style: TextStyle(
-                    color: _inkDark,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 2)),
+                style: TextStyle(color: _inkDark, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 2)),
             const SizedBox(height: 8),
             _SystemBtn(
               label: 'RESUME',
@@ -999,10 +939,7 @@ class _JournalPanelState extends State<_JournalPanel> {
           for (final id in creatureOrder)
             SizedBox(
               width: w,
-              child: _Tile(
-                  id: id,
-                  selected: id == _sel,
-                  onTap: () => setState(() => _sel = id)),
+              child: _Tile(id: id, selected: id == _sel, onTap: () => setState(() => _sel = id)),
             ),
         ],
       );
@@ -1019,11 +956,7 @@ class _QuestsHint extends StatelessWidget {
       padding: EdgeInsets.only(top: 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('FIELD WORK',
-            style: TextStyle(
-                color: _inkDark,
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 2)),
+            style: TextStyle(color: _inkDark, fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 2)),
         SizedBox(height: 8),
         Text(
           'Accept jobs at Lantern Town\'s board. Turn them in there when ready. Salvage and key items live under Items (I).',
@@ -1043,11 +976,7 @@ class _MemoriesHint extends StatelessWidget {
       padding: EdgeInsets.only(top: 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('ECHOES',
-            style: TextStyle(
-                color: _inkDark,
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 2)),
+            style: TextStyle(color: _inkDark, fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 2)),
         SizedBox(height: 8),
         Text(
           'Recovered memory fragments can be replayed here. Seek purple crystals in the world to fill this log. Story briefings unlock separately after you see them in the City.',
@@ -1067,11 +996,7 @@ class _SystemHint extends StatelessWidget {
       padding: EdgeInsets.only(top: 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('FIELD SLATE',
-            style: TextStyle(
-                color: _inkDark,
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 2)),
+            style: TextStyle(color: _inkDark, fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 2)),
         SizedBox(height: 8),
         Text(
           'This tablet is your Menu. Esc / J closes it. Items (I) holds salvage and key items. Title Screen saves and leaves the run.',
@@ -1086,8 +1011,7 @@ class _JournalMemoryRow extends StatelessWidget {
   final int index;
   final bool unlocked;
   final Future<void> Function()? onPlay;
-  const _JournalMemoryRow(
-      {required this.index, required this.unlocked, this.onPlay});
+  const _JournalMemoryRow({required this.index, required this.unlocked, this.onPlay});
 
   @override
   Widget build(BuildContext context) {
@@ -1106,8 +1030,7 @@ class _JournalStoryRow extends StatelessWidget {
   final String title;
   final bool unlocked;
   final Future<void> Function()? onPlay;
-  const _JournalStoryRow(
-      {required this.title, required this.unlocked, this.onPlay});
+  const _JournalStoryRow({required this.title, required this.unlocked, this.onPlay});
 
   @override
   Widget build(BuildContext context) {
@@ -1146,18 +1069,14 @@ class _JournalReplayRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: _cardFace,
-              border: Border.all(
-                  color:
-                      unlocked ? accent.withValues(alpha: 0.45) : _screenEdge),
+              border: Border.all(color: unlocked ? accent.withValues(alpha: 0.45) : _screenEdge),
               borderRadius: BorderRadius.circular(6),
             ),
             child: Row(
               children: [
                 Text(leading,
                     style: TextStyle(
-                        color: unlocked
-                            ? accent
-                            : _inkSoft.withValues(alpha: 0.45),
+                        color: unlocked ? accent : _inkSoft.withValues(alpha: 0.45),
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 1.5)),
@@ -1165,21 +1084,15 @@ class _JournalReplayRow extends StatelessWidget {
                 Expanded(
                   child: Text(title,
                       style: TextStyle(
-                          color: unlocked
-                              ? _inkDark
-                              : _inkSoft.withValues(alpha: 0.5),
+                          color: unlocked ? _inkDark : _inkSoft.withValues(alpha: 0.5),
                           fontSize: 12,
-                          fontStyle:
-                              unlocked ? FontStyle.normal : FontStyle.italic,
+                          fontStyle: unlocked ? FontStyle.normal : FontStyle.italic,
                           letterSpacing: 0.5)),
                 ),
                 if (unlocked)
                   const Text('REPLAY',
                       style: TextStyle(
-                          color: accent,
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.2)),
+                          color: accent, fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
               ],
             ),
           ),
@@ -1214,8 +1127,7 @@ class _SystemBtn extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            border: Border.all(
-                color: filled ? color : color.withValues(alpha: 0.7)),
+            border: Border.all(color: filled ? color : color.withValues(alpha: 0.7)),
             borderRadius: BorderRadius.circular(4),
           ),
           child: Text(label,
@@ -1256,10 +1168,7 @@ class _JournalAudioPanel extends StatelessWidget {
             const Text('AUDIO',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    color: _inkSoft,
-                    fontSize: 10,
-                    letterSpacing: 2.5,
-                    fontWeight: FontWeight.bold)),
+                    color: _inkSoft, fontSize: 10, letterSpacing: 2.5, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             _JournalAudioRow(
               label: 'MUSIC',
@@ -1310,11 +1219,7 @@ class _JournalAudioRow extends StatelessWidget {
         SizedBox(
           width: 48,
           child: Text(label,
-              style: TextStyle(
-                  color: color,
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1)),
+              style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1)),
         ),
         IconButton(
           visualDensity: VisualDensity.compact,
@@ -1344,8 +1249,7 @@ class _JournalAudioRow extends StatelessWidget {
           width: 36,
           child: Text('$pct%',
               textAlign: TextAlign.right,
-              style: TextStyle(
-                  color: _inkSoft.withValues(alpha: 0.9), fontSize: 10)),
+              style: TextStyle(color: _inkSoft.withValues(alpha: 0.9), fontSize: 10)),
         ),
       ],
     );
@@ -1380,14 +1284,8 @@ class _TabletShell extends StatelessWidget {
         ),
         border: Border.all(color: _bezelHi, width: 2),
         boxShadow: [
-          BoxShadow(
-              color: _teal.withValues(alpha: 0.1),
-              blurRadius: 28,
-              spreadRadius: 1),
-          BoxShadow(
-              color: Colors.black.withValues(alpha: 0.55),
-              blurRadius: 18,
-              offset: const Offset(0, 10)),
+          BoxShadow(color: _teal.withValues(alpha: 0.1), blurRadius: 28, spreadRadius: 1),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.55), blurRadius: 18, offset: const Offset(0, 10)),
         ],
       ),
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
@@ -1409,9 +1307,7 @@ class _TabletShell extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: _teal.withValues(alpha: 0.55),
-              boxShadow: [
-                BoxShadow(color: _teal.withValues(alpha: 0.35), blurRadius: 4)
-              ],
+              boxShadow: [BoxShadow(color: _teal.withValues(alpha: 0.35), blurRadius: 4)],
             ),
           ),
         ),
@@ -1427,10 +1323,7 @@ class _TabletShell extends StatelessWidget {
               ),
               border: Border.all(color: _teal.withValues(alpha: 0.22)),
               boxShadow: [
-                BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.45),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2)),
+                BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 8, offset: const Offset(0, 2)),
               ],
             ),
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -1474,8 +1367,7 @@ class _TabletHairline extends StatelessWidget {
   }
 }
 
-String _variant(String id) =>
-    Bonds.isBefriended(id) ? '' : (Bonds.isSeen(id) ? 'sketch' : 'silhouette');
+String _variant(String id) => Bonds.isBefriended(id) ? '' : (Bonds.isSeen(id) ? 'sketch' : 'silhouette');
 
 class _Tile extends StatelessWidget {
   final String id;
@@ -1495,9 +1387,7 @@ class _Tile extends StatelessWidget {
         final small = box.maxWidth < 100;
         return Stack(children: [
           Container(
-            padding: small
-                ? const EdgeInsets.fromLTRB(6, 6, 6, 8)
-                : const EdgeInsets.fromLTRB(8, 8, 8, 10),
+            padding: small ? const EdgeInsets.fromLTRB(6, 6, 6, 8) : const EdgeInsets.fromLTRB(8, 8, 8, 10),
             decoration: BoxDecoration(
               color: _cardFace,
               borderRadius: BorderRadius.circular(8),
@@ -1509,31 +1399,22 @@ class _Tile extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               AspectRatio(
                 aspectRatio: 1,
-                child: Image.asset(s.portraitAsset(_variant(id)),
-                    fit: BoxFit.contain, filterQuality: FilterQuality.none),
+                child:
+                    Image.asset(s.portraitAsset(_variant(id)), fit: BoxFit.contain, filterQuality: FilterQuality.none),
               ),
               const SizedBox(height: 2),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(known ? s.name : '???',
                     style: TextStyle(
-                        color: friend
-                            ? _inkDark
-                            : (known
-                                ? _inkSoft
-                                : _inkSoft.withValues(alpha: 0.6)),
+                        color: friend ? _inkDark : (known ? _inkSoft : _inkSoft.withValues(alpha: 0.6)),
                         fontSize: 12,
                         fontWeight: FontWeight.bold)),
               ),
               FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(
-                    friend ? 'befriended' : (known ? 'seen' : 'not yet seen'),
-                    style: TextStyle(
-                        color: friend
-                            ? _inkGreen
-                            : _inkSoft.withValues(alpha: 0.8),
-                        fontSize: 9)),
+                child: Text(friend ? 'befriended' : (known ? 'seen' : 'not yet seen'),
+                    style: TextStyle(color: friend ? _inkGreen : _inkSoft.withValues(alpha: 0.8), fontSize: 9)),
               ),
             ]),
           ),
@@ -1543,14 +1424,9 @@ class _Tile extends StatelessWidget {
               top: 6,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                decoration: BoxDecoration(
-                    color: _teal.withValues(alpha: 0.9),
-                    borderRadius: BorderRadius.circular(3)),
+                decoration: BoxDecoration(color: _teal.withValues(alpha: 0.9), borderRadius: BorderRadius.circular(3)),
                 child: const Text('WITH YOU',
-                    style: TextStyle(
-                        color: Color(0xFF06060F),
-                        fontSize: 7,
-                        fontWeight: FontWeight.bold)),
+                    style: TextStyle(color: Color(0xFF06060F), fontSize: 7, fontWeight: FontWeight.bold)),
               ),
             ),
         ]);
@@ -1570,31 +1446,17 @@ class _Detail extends StatelessWidget {
     final friend = Bonds.isBefriended(id);
     final companion = Bonds.active == id;
     final status = friend ? 'BEFRIENDED' : (known ? 'SEEN' : 'NOT YET SEEN');
-    final statusCol = friend
-        ? _inkGreen
-        : (known ? const Color(0xFFE0B050) : _inkSoft.withValues(alpha: 0.7));
-    TextStyle label() => TextStyle(
-        color: _inkSoft.withValues(alpha: 0.9),
-        fontSize: 10,
-        letterSpacing: 2,
-        fontWeight: FontWeight.bold);
+    final statusCol = friend ? _inkGreen : (known ? const Color(0xFFE0B050) : _inkSoft.withValues(alpha: 0.7));
+    TextStyle label() =>
+        TextStyle(color: _inkSoft.withValues(alpha: 0.9), fontSize: 10, letterSpacing: 2, fontWeight: FontWeight.bold);
     const body = TextStyle(color: _inkDark, fontSize: 13, height: 1.4);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(
           child: Text(known ? s.name.toUpperCase() : '???',
-              style: const TextStyle(
-                  color: _inkDark,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 2)),
+              style: const TextStyle(color: _inkDark, fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 2)),
         ),
-        Text(status,
-            style: TextStyle(
-                color: statusCol,
-                fontSize: 10,
-                letterSpacing: 1.5,
-                fontWeight: FontWeight.bold)),
+        Text(status, style: TextStyle(color: statusCol, fontSize: 10, letterSpacing: 1.5, fontWeight: FontWeight.bold)),
       ]),
       const SizedBox(height: 8),
       Text('HABITAT', style: label()),
@@ -1603,15 +1465,12 @@ class _Detail extends StatelessWidget {
       const SizedBox(height: 8),
       Text('HINT', style: label()),
       const SizedBox(height: 2),
-      Text(known ? s.hint : '???',
-          style: body.copyWith(
-              fontStyle: known ? FontStyle.italic : FontStyle.normal)),
+      Text(known ? s.hint : '???', style: body.copyWith(fontStyle: known ? FontStyle.italic : FontStyle.normal)),
       if (friend) ...[
         const SizedBox(height: 8),
         Text('GAIA', style: label()),
         const SizedBox(height: 2),
-        Text(s.lore,
-            style: body.copyWith(color: _teal.withValues(alpha: 0.85))),
+        Text(s.lore, style: body.copyWith(color: _teal.withValues(alpha: 0.85))),
       ],
       const SizedBox(height: 8),
       Text('COMPANION ABILITY', style: label()),
@@ -1621,43 +1480,30 @@ class _Detail extends StatelessWidget {
               ? '???'
               : s.ability == null
                   ? '—'
-                  : (friend
-                      ? '${s.ability!.label}: ${s.ability!.description}'
-                      : '${s.ability!.label}: ???'),
+                  : (friend ? '${s.ability!.label}: ${s.ability!.description}' : '${s.ability!.label}: ???'),
           style: body),
       const SizedBox(height: 12),
       if (friend)
-        Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              TextButton(
-                onPressed: () => Bonds.setActive(companion ? null : id),
-                style: TextButton.styleFrom(
-                  backgroundColor:
-                      companion ? _teal.withValues(alpha: 0.12) : _teal,
-                  side: BorderSide(
-                      color: companion ? _inkSoft : const Color(0xFF00C9A0)),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(4)),
-                ),
-                child: Text(companion ? 'SEND HOME' : 'SET AS COMPANION',
-                    style: TextStyle(
-                        color: companion ? _inkDark : _ink,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.5,
-                        fontSize: 12)),
-              ),
-              if (companion)
-                const Text('Walking with you',
-                    style: TextStyle(
-                        color: _inkGreen,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600)),
-            ]),
+        Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          TextButton(
+            onPressed: () => Bonds.setActive(companion ? null : id),
+            style: TextButton.styleFrom(
+              backgroundColor: companion ? _teal.withValues(alpha: 0.12) : _teal,
+              side: BorderSide(color: companion ? _inkSoft : const Color(0xFF00C9A0)),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+            ),
+            child: Text(companion ? 'SEND HOME' : 'SET AS COMPANION',
+                style: TextStyle(
+                    color: companion ? _inkDark : _ink,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.5,
+                    fontSize: 12)),
+          ),
+          if (companion)
+            const Text('Walking with you',
+                style: TextStyle(color: _inkGreen, fontSize: 12, fontWeight: FontWeight.w600)),
+        ]),
     ]);
   }
 }
