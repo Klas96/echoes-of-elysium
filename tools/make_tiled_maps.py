@@ -2669,7 +2669,8 @@ def map7():
     """Frost Hollow — winter biome north of the Whispering Woods.
 
     South edge walks back to the Woods north spur. Two rings around a frozen
-    pond and a pine hollow so the snowfield reads as a place, not a stub."""
+    pond and a pine hollow so the snowfield reads as a place, not a stub.
+    The pond ice is walkable (winter water tiles have no collision)."""
     ts = Tileset("winter")
     lv = Level(ts, 48, 36, seed=23)
     lv.rings_min = 1
