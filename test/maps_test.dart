@@ -33,10 +33,14 @@ void main() {
     'ruins': 'world3',
     'town': 'world5',
     'works': 'world6',
+    'winter': 'world7',
   };
   // map -> {exit side: (dest, entry side on dest)}
   const expected = {
-    'world': {'south': ('city', 'north')},
+    'world': {
+      'south': ('city', 'north'),
+      'north': ('winter', 'south'),
+    },
     'world2': {
       'north': ('woods', 'south'),
       'south': ('ruins', 'north'),
@@ -46,6 +50,7 @@ void main() {
     'world5': {'west': ('city', 'east')},
     'world6': {'east': ('city', 'west')},
     'world3': {'north': ('city', 'south')},
+    'world7': {'south': ('woods', 'north')},
   };
 
   for (final MapEntry(key: map, value: exits) in expected.entries) {

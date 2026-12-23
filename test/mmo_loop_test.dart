@@ -193,6 +193,7 @@ void main() {
         1: 'Whispering Woods',
         2: 'The City',
         6: 'Canal Works',
+        7: 'Frost Hollow',
         3: 'The Ruins',
         4: "Gaia's Core",
       };

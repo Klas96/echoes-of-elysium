@@ -41,6 +41,7 @@ PROP_DAYS = (
     "obstacles/pond_grotto_dark.png",
     "obstacles/pond_grotto_lit.png",
     "obstacles/woods_south_exit_locked.png",
+    "obstacles/woods_north_exit_locked.png",
     "obstacles/drone_spawn_scout.png",
     "obstacles/drone_spawn_swarm.png",
     "obstacles/drone_spawn_sniper.png",
@@ -60,9 +61,10 @@ BRIGHT_TILES = {
     "cyberpunk": {200},  # neon_streetlight
     "core": {207},  # energy_brazier
     "junkyard": {200},  # yard_lamp
+    "winter": {197, 204},  # campfire, lantern (woods footprints)
 }
 
-SHEETS = ("woods", "city", "cyberpunk", "core", "junkyard")
+SHEETS = ("woods", "city", "cyberpunk", "core", "junkyard", "winter")
 TILE = 32
 
 

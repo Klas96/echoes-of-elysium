@@ -10,10 +10,12 @@ import '../components/sentinel_drone.dart';
 import '../components/soft_aura.dart';
 import '../components/uec_drone.dart';
 import '../game/quests.dart';
+import '../game/save_service.dart';
 import 'bonds.dart';
 import 'creature_species.dart';
 import 'day_cycle.dart';
 import 'interaction.dart';
+import 'winter_north.dart';
 import '../interiors/room_services.dart';
 
 /// Animations from a Designer creature sheet: 288x128, 32x32 frames, rows
@@ -259,6 +261,15 @@ class WildCreature extends CreatureBody with Interactable {
     Bonds.befriend(species.id);
     // Sixth friend settles Circle of Friends (Kinship Charm + glimmer + lore).
     final ringReward = Quests.onCreatureBefriended();
+    if (WinterNorth.isOpen && !SaveService.data.flag('winterNorthOpen')) {
+      SaveService.data.setFlag('winterNorthOpen');
+      GameToast.show(
+        'FROST GATE',
+        body: WinterNorth.openedToast,
+        color: const Color(0xFFCCEEFF),
+        seconds: 4.2,
+      );
+    }
     _happyFor = 2.4;
     _target = null;
     SfxManager().playChime();
