@@ -2931,11 +2931,16 @@ class GameHudState extends State<GameHud> {
         top: 0,
         left: 0,
         right: 0,
-        child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: HudLayout.topHudPadding(),
-            child: LayoutBuilder(builder: (context, box) {
+        child: Builder(builder: (hudContext) {
+          // Read insets before SafeArea consumes them. Phone HUD owns the
+          // left edge so a mid-edge landscape cutout does not shove HP/XP.
+          final media = MediaQuery.of(hudContext);
+          return SafeArea(
+            bottom: false,
+            left: !HudLayout.isTouch,
+            child: Padding(
+              padding: HudLayout.topHudPadding(media),
+              child: LayoutBuilder(builder: (context, box) {
               final screen = MediaQuery.sizeOf(context);
               final trackerWidth = HudLayout.trackerMaxWidth(box.maxWidth);
               final maxJobs = HudLayout.trackerJobs(screen);
@@ -3138,8 +3143,9 @@ class GameHudState extends State<GameHud> {
                 ],
               );
             }),
-          ),
-        ),
+            ),
+          );
+        }),
       ),
       const AbilityHud(),
     ]);

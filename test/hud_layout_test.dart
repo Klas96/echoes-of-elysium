@@ -13,6 +13,8 @@ import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/save_service.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/well_rested.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/ui/hud_layout.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/ui/mmo_feedback.dart';
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,11 +77,13 @@ Future<void> pumpHud(
   Size size, {
   bool talk = false,
   FakeViewPadding padding = FakeViewPadding.zero,
+  List<DisplayFeature> displayFeatures = const [],
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   tester.view.padding = padding;
   tester.view.viewPadding = padding;
+  tester.view.displayFeatures = displayFeatures;
   addTearDown(tester.view.reset);
   busyState(talk: talk);
   await tester.pumpWidget(const MaterialApp(
@@ -261,6 +265,54 @@ void main() {
       tester,
       size,
       padding: const FakeViewPadding(left: cutout),
+    );
+    final health = rectOf(tester, 'hud-health')!;
+    final chips = rectOf(tester, 'hud-chips')!;
+    expect(health.left, closeTo(cutout, 0.5));
+    expect(chips.left, closeTo(cutout, 0.5));
+    expect(health.left, greaterThanOrEqualTo(cutout - 0.5));
+  });
+
+  testWidgets(
+      'phone HUD ignores a mid-edge landscape cutout that misses the bars',
+      (tester) async {
+    const size = Size(915, 412);
+    const cutout = 48.0;
+    await pumpHud(
+      tester,
+      size,
+      padding: const FakeViewPadding(left: cutout),
+      displayFeatures: const [
+        DisplayFeature(
+          bounds: Rect.fromLTRB(0, 180, cutout, 250),
+          type: DisplayFeatureType.cutout,
+          state: DisplayFeatureState.unknown,
+        ),
+      ],
+    );
+    final health = rectOf(tester, 'hud-health')!;
+    final chips = rectOf(tester, 'hud-chips')!;
+    expect(health.left, closeTo(0, 0.5),
+        reason: 'bars should sit on the left edge above a mid-edge hole');
+    expect(chips.left, closeTo(0, 0.5));
+    expect(health.top, greaterThanOrEqualTo(0));
+  });
+
+  testWidgets('phone HUD still insets when a left cutout overlaps the bars',
+      (tester) async {
+    const size = Size(915, 412);
+    const cutout = 48.0;
+    await pumpHud(
+      tester,
+      size,
+      padding: const FakeViewPadding(left: cutout),
+      displayFeatures: const [
+        DisplayFeature(
+          bounds: Rect.fromLTRB(0, 0, cutout, 72),
+          type: DisplayFeatureType.cutout,
+          state: DisplayFeatureState.unknown,
+        ),
+      ],
     );
     final health = rectOf(tester, 'hud-health')!;
     final chips = rectOf(tester, 'hud-chips')!;
