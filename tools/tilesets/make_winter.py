@@ -177,7 +177,6 @@ def winter_sheet_from_woods() -> Image.Image:
         (192, 2, 1): _crop_frac(props, 0.64, 0.38, 0.98, 0.64),   # log
         (194, 1, 1): _crop_frac(props, 0.02, 0.68, 0.32, 0.98),   # stump
         (196, 1, 1): _crop_frac(props, 0.34, 0.68, 0.62, 0.98),   # flowers
-        (204, 1, 1): _crop_frac(props, 0.62, 0.68, 0.82, 0.98),   # lantern
         (205, 1, 1): _crop_frac(props, 0.80, 0.68, 0.98, 0.98),   # signpost
     }
     sheet = Image.fromarray(np.dstack([rgb, a]), "RGBA")
@@ -189,6 +188,15 @@ def winter_sheet_from_woods() -> Image.Image:
         clear = Image.new("RGBA", stamp.size, (0, 0, 0, 0))
         sheet.paste(clear, (ox, oy))
         sheet.paste(stamp, (ox, oy), stamp)
+    # Forest lantern silhouette, snow-capped — not the AI crop (that stamp
+    # did not read as a lantern). Woods tile 204 stays the forest original.
+    lantern = Image.open(os.path.join(HERE, "winter_lantern.png")).convert("RGBA")
+    if lantern.size != (T, T):
+        raise SystemExit(f"winter_lantern.png must be {T}×{T}, got {lantern.size}")
+    ox, oy = (204 % COLS) * T, (204 // COLS) * T
+    clear = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+    sheet.paste(clear, (ox, oy))
+    sheet.paste(lantern, (ox, oy), lantern)
     return sheet
 
 
