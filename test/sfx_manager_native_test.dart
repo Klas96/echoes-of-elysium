@@ -53,7 +53,7 @@ void main() {
     }
   });
 
-  test('playShoot uses stop → seek(0) → setVolume → resume (EOE-103/151)',
+  test('playShoot uses pause → seek(0) → setVolume → resume (EOE-103/151)',
       () async {
     await sfx.init();
     final shootPool = sfx.debugShootPlayers!.cast<RecordingSfxPort>();
@@ -64,9 +64,10 @@ void main() {
     // Fire is unawaited; allow the async chain to finish.
     await Future<void>.delayed(const Duration(milliseconds: 5));
 
-    final fired = shootPool.firstWhere((p) => p.calls.contains('stop'));
+    final fired = shootPool.firstWhere((p) => p.calls.contains('pause'));
     final seq = fired.calls
         .where((c) =>
+            c == 'pause' ||
             c == 'stop' ||
             c.startsWith('setVolume:') ||
             c == 'resume' ||
@@ -75,10 +76,12 @@ void main() {
             c.startsWith('setSource:'))
         .toList();
     expect(seq.length, 4);
-    expect(seq[0], 'stop');
+    expect(seq[0], 'pause');
     expect(seq[1], 'seek:0');
     expect(seq[2], startsWith('setVolume:'));
     expect(seq[3], 'resume');
+    expect(fired.calls.contains('stop'), isFalse,
+        reason: 'stop() seeks async; leftover seekComplete races Dart seek');
     expect(fired.calls.any((c) => c.startsWith('play:')), isFalse);
     expect(fired.calls.any((c) => c.startsWith('setSource:')), isFalse);
   });
@@ -106,11 +109,12 @@ void main() {
     expect(sfx.debugShootIdx, 4);
 
     await Future<void>.delayed(const Duration(milliseconds: 50));
-    final stops = pool.where((p) => p.calls.contains('stop')).length;
-    expect(stops, 4);
+    final pauses = pool.where((p) => p.calls.contains('pause')).length;
+    expect(pauses, 4);
     for (final p in pool) {
       expect(p.calls.contains('seek:0'), isTrue);
       expect(p.calls.any((c) => c.startsWith('play:')), isFalse);
+      expect(p.calls.contains('stop'), isFalse);
     }
   });
 
@@ -132,7 +136,7 @@ void main() {
     expect(foot.calls, isEmpty);
   });
 
-  test('playFootstep does awaited stop → seek → resume (EOE-119/151)', () async {
+  test('playFootstep does awaited pause → seek → resume (EOE-119/151)', () async {
     // Single footstep MediaPlayer must stay awaited (EOE-119) but use warmed
     // resume + Dart seek(0) so Android never starts at EOF (EOE-151).
     await sfx.init();
@@ -142,6 +146,7 @@ void main() {
     await sfx.playFootstep();
     final seq = foot.calls
         .where((c) =>
+            c == 'pause' ||
             c == 'stop' ||
             c.startsWith('setVolume:') ||
             c.startsWith('play:') ||
@@ -149,10 +154,11 @@ void main() {
             c == 'resume')
         .toList();
     expect(seq.length, 4);
-    expect(seq[0], 'stop');
+    expect(seq[0], 'pause');
     expect(seq[1], 'seek:0');
     expect(seq[2], startsWith('setVolume:'));
     expect(seq[3], 'resume');
+    expect(foot.calls.contains('stop'), isFalse);
     expect(foot.calls.any((c) => c.startsWith('play:')), isFalse);
   });
 
