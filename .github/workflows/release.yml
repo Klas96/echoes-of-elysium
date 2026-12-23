@@ -1,19 +1,20 @@
 name: Release
 
 # Tag push (vX.Y.Z)  -> build signed APK + web, create GitHub Release,
-#                       publish the APK to the F-Droid repo (Klas96/fdroid),
-#                       and deploy the web build to klasholmgren.se
+#                       ask Klas96/fdroid to publish that release on F-Droid
+#                       Pages (repository_dispatch publish-fdroid), and deploy
+#                       the web build to klasholmgren.se
 #                       (Klas96/portfolio-website, games/echoes-of-elysium/).
-# workflow_dispatch   -> dry run by default: build + signature check + artifacts,
-#                       and an F-Droid rehearsal (fdroid update) WITHOUT commit/push.
-#                       No GitHub Release, no tag, nothing published.
+# workflow_dispatch   -> dry run by default: build + signature check + artifacts.
+#                       No GitHub Release, no F-Droid dispatch, no tag,
+#                       nothing published.
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Dry run (build + verify only; no GitHub Release, no F-Droid push)'
+        description: 'Dry run (build + verify only; no GitHub Release, no F-Droid publish)'
         type: boolean
         default: true
 
@@ -204,140 +205,27 @@ jobs:
 
   fdroid:
     needs: [build, github-release]
-    # Real publish after the GitHub Release; in dry run a rehearsal without push.
-    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.build.outputs.dry_run == 'true' || needs.github-release.result == 'success') }}
+    # Pages downloads the APK from the GitHub Release, so this waits until
+    # that release and its assets exist. Dry runs skip github-release and
+    # therefore do not dispatch (a dispatch would publish for real).
+    if: ${{ !cancelled() && needs.build.outputs.dry_run != 'true' && needs.github-release.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      APP_ID: ${{ needs.build.outputs.app_id }}
-      VERSION_NAME: ${{ needs.build.outputs.version_name }}
-      VERSION_CODE: ${{ needs.build.outputs.version_code }}
-      DRY_RUN: ${{ needs.build.outputs.dry_run }}
+    timeout-minutes: 5
     steps:
-      - name: Checkout game repo (F-Droid metadata template + fastlane graphics)
+      - name: Checkout dispatch script
         uses: actions/checkout@v5
         with:
-          path: game
-          sparse-checkout: |
-            fdroid
-            fastlane
+          sparse-checkout: .github/scripts
 
-      - name: Checkout Klas96/fdroid (deploy key)
-        uses: actions/checkout@v5
-        with:
-          repository: Klas96/fdroid
-          ref: master
-          path: fdroid
-          ssh-key: ${{ secrets.FDROID_DEPLOY_KEY }}
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-${{ needs.build.outputs.version_name }}
-          path: dist
-
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Install fdroidserver
-        run: pip install 'fdroidserver==2.4.5'
-
-      - name: Prepare repo (keystore, config, APK, metadata)
-        working-directory: fdroid
+      - name: Trigger Klas96/fdroid Pages deploy
         env:
-          FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
-        run: |
-          set -euo pipefail
-          if [ -z "$FDROID_KEYSTORE_BASE64" ]; then
-            echo "::error::Secret FDROID_KEYSTORE_BASE64 is not set"; exit 1
-          fi
-          echo "$FDROID_KEYSTORE_BASE64" | base64 -d > keystore.p12
-          chmod 600 keystore.p12
-          # Never use passwords from config.yml in CI; read them from env instead.
-          # (Idempotent once config.yml itself uses {env: FDROID_KEYSTORE_PASS}.)
-          sed -i -E \
-            -e 's/^keystorepass:.*/keystorepass: {env: FDROID_KEYSTORE_PASS}/' \
-            -e 's/^keypass:.*/keypass: {env: FDROID_KEYSTORE_PASS}/' config.yml
-          chmod 600 config.yml
-
-          target="repo/${APP_ID}_${VERSION_CODE}.apk"
-          if [ -e "$target" ]; then
-            echo "::error::$target already exists in the F-Droid repo (bump the version)"; exit 1
-          fi
-          cp "../dist/${{ needs.build.outputs.apk_name }}" "$target"
-
-          if [ ! -e "metadata/${APP_ID}.yml" ]; then
-            echo "Adding metadata/${APP_ID}.yml from game repo template"
-            cp ../game/fdroid/metadata.yml "metadata/${APP_ID}.yml"
-          fi
-
-          # Store graphics (if present in the game repo) as per-app localized
-          # metadata; fdroid update copies them into repo/<appId>/en-US/.
-          src=../game/fastlane/metadata/android/en-US/images
-          dst="metadata/${APP_ID}/en-US"
-          for g in icon.png featureGraphic.png; do
-            if [ -f "$src/$g" ]; then
-              mkdir -p "$dst"; cp "$src/$g" "$dst/$g"; echo "Graphic: $g"
-            fi
-          done
-          if compgen -G "$src/phoneScreenshots/*.png" > /dev/null; then
-            mkdir -p "$dst/phoneScreenshots"
-            rm -f "$dst/phoneScreenshots/"*.png
-            cp "$src/phoneScreenshots/"*.png "$dst/phoneScreenshots/"
-            echo "Screenshots: $(ls "$dst/phoneScreenshots" | wc -l)"
-          fi
-
-      - name: fdroid update
-        working-directory: fdroid
-        env:
-          FDROID_KEYSTORE_PASS: ${{ secrets.FDROID_KEYSTORE_PASS }}
-        run: fdroid update
-
-      - name: Clean up secrets, restore config.yml
-        if: always()
-        working-directory: fdroid
-        run: |
-          rm -f keystore.p12
-          git checkout -- config.yml || true
-
-      - name: Show changes
-        working-directory: fdroid
-        run: |
-          git status --short
-          python3 - <<'PY'
-          import json, os
-          d = json.load(open('repo/index-v1.json'))
-          app = os.environ['APP_ID']
-          pk = d['packages'].get(app, [])
-          print('index-v1 packages for', app, [(p['versionName'], p['versionCode']) for p in pk])
-          assert any(str(p['versionCode']) == os.environ['VERSION_CODE'] for p in pk), 'APK missing from index'
-          PY
-
-      - name: Commit and push to Klas96/fdroid
-        if: env.DRY_RUN != 'true'
-        working-directory: fdroid
-        run: |
-          set -euo pipefail
-          git config user.name "echoes-of-elysium CI"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          paths="repo metadata"
-          for d in tmp archive; do [ -e "$d" ] && paths="$paths $d"; done
-          git add -A -- $paths
-          git commit -m "Add Echoes of Elysium ${VERSION_NAME} (${VERSION_CODE}) [automated]"
-          for i in 1 2 3; do
-            git push origin HEAD:master && exit 0
-            git pull --rebase origin master
-          done
-          exit 1
-
-      - name: Dry run note
-        if: env.DRY_RUN == 'true'
-        run: echo "Dry run - F-Droid changes were NOT committed or pushed." >> "$GITHUB_STEP_SUMMARY"
+          FDROID_DISPATCH_TOKEN: ${{ secrets.FDROID_DISPATCH_TOKEN }}
+          FDROID_CLIENT_TAG: ${{ github.ref_name }}
+          FDROID_CLIENT_VERSION: ${{ needs.build.outputs.version_name }}
+          FDROID_CLIENT_VERSION_CODE: ${{ needs.build.outputs.version_code }}
+          FDROID_CLIENT_APK: ${{ needs.build.outputs.apk_name }}
+          FDROID_CLIENT_REASON: release
+        run: bash .github/scripts/dispatch-fdroid-pages.sh
 
   website:
     needs: [build, github-release]

@@ -71,6 +71,12 @@ class Travel {
       regionId: 'works',
     ),
     TravelDest(
+      level: 7,
+      title: 'Frost Hollow',
+      blurb: 'Winter north of the Woods · opens when every woods animal is a friend.',
+      regionId: 'winter',
+    ),
+    TravelDest(
       level: 3,
       title: 'The Ruins',
       blurb: 'Dead neon districts on the road to the Core.',
@@ -103,6 +109,8 @@ class Travel {
         return 2; // leave town → city
       case 6:
         return 2; // leave works → city
+      case 7:
+        return 1; // leave winter → woods
       default:
         return null;
     }

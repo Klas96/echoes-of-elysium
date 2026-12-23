@@ -28,6 +28,7 @@ class NightTilesets {
     'maps/tilesets/cyberpunk.png': 'maps/tilesets/cyberpunk_night.png',
     'maps/tilesets/core.png': 'maps/tilesets/core_night.png',
     'maps/tilesets/junkyard.png': 'maps/tilesets/junkyard_night.png',
+    'maps/tilesets/winter.png': 'maps/tilesets/winter_night.png',
   };
 
   /// Building props (individual images).
@@ -66,6 +67,8 @@ class NightTilesets {
     'obstacles/pond_grotto_lit.png': 'obstacles/pond_grotto_lit_night.png',
     'obstacles/woods_south_exit_locked.png':
         'obstacles/woods_south_exit_locked_night.png',
+    'obstacles/woods_north_exit_locked.png':
+        'obstacles/woods_north_exit_locked_night.png',
     'obstacles/drone_spawn_scout.png': 'obstacles/drone_spawn_scout_night.png',
     'obstacles/drone_spawn_swarm.png': 'obstacles/drone_spawn_swarm_night.png',
     'obstacles/drone_spawn_sniper.png':

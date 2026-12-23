@@ -6,6 +6,7 @@ import 'package:audioplayers/audioplayers.dart';
 /// touches platform channels.
 abstract class SfxAudioPort {
   Future<void> stop();
+  Future<void> pause();
   Future<void> resume();
   Future<void> seek(Duration position);
   Future<void> setVolume(double volume);
@@ -25,6 +26,9 @@ class AudioplayersSfxPort implements SfxAudioPort {
 
   @override
   Future<void> stop() => _player.stop();
+
+  @override
+  Future<void> pause() => _player.pause();
 
   @override
   Future<void> resume() => _player.resume();

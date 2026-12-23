@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../ui/dialog_chrome.dart';
 import 'game_debug.dart';
 import 'travel.dart';
 
@@ -103,6 +104,24 @@ class DebugPlaceJump {
       blurb: 'South exit toward the City',
       level: 1,
       entrySide: 'south',
+    ),
+    DebugPlace(
+      id: 'woods_north',
+      label: 'Woods · Frost gate',
+      group: 'Maps',
+      blurb: 'Northeast willow path toward Frost Hollow',
+      level: 1,
+      spawnX: 2000,
+      spawnY: 160,
+    ),
+    DebugPlace(
+      id: 'winter',
+      label: 'Frost Hollow',
+      group: 'Maps',
+      blurb: 'Winter north of the Woods · south spawn',
+      level: 7,
+      spawnX: 752,
+      spawnY: 1008,
     ),
     DebugPlace(
       id: 'city',
@@ -331,88 +350,103 @@ class DebugPlaceJumpPanel extends StatelessWidget {
   final DebugPlaceWarp onWarp;
   const DebugPlaceJumpPanel({super.key, required this.onWarp});
 
+  static const _accent = Color(0xFF00FF88);
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: DebugPlaceJump.open,
       builder: (_, show, __) {
         if (!show) return const SizedBox.shrink();
+        final screen = MediaQuery.sizeOf(context);
+        final compact = DialogChrome.compactOf(screen);
         return Positioned.fill(
           child: Material(
             color: Colors.black54,
             child: SafeArea(
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440, maxHeight: 560),
-                  child: Container(
-                    margin: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xF0080C10),
-                      border: Border.all(color: const Color(0xFF00FF88), width: 1.5),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
-                          child: Row(
+                  constraints: BoxConstraints(
+                    maxWidth: DialogChrome.maxWidthOf(screen).clamp(0, 440),
+                    maxHeight: 560,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: DialogChrome.panel(
+                      accent: _accent,
+                      compact: compact,
+                      padding: EdgeInsets.fromLTRB(
+                        compact ? 12 : 16,
+                        compact ? 10 : 14,
+                        compact ? 10 : 12,
+                        compact ? 10 : 12,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Expanded(
-                                child: Text(
+                              Expanded(
+                                child: DialogChrome.speakerLabel(
                                   'DEBUG · PLACE JUMP',
-                                  style: TextStyle(
-                                    color: Color(0xFF00FF88),
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 2,
-                                  ),
+                                  _accent,
+                                  compact: compact,
                                 ),
                               ),
-                              TextButton(
-                                onPressed: DebugPlaceJump.hide,
-                                child: const Text('CLOSE',
-                                    style: TextStyle(
-                                        color: Colors.white54, letterSpacing: 1)),
+                              DialogChrome.textAction(
+                                label: 'CLOSE',
+                                compact: compact,
+                                onTap: DebugPlaceJump.hide,
                               ),
                             ],
                           ),
-                        ),
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                          child: Text(
+                          SizedBox(height: compact ? 6 : 8),
+                          Text(
                             'F2 · long-press DEBUG chip · skips story gates / cutscenes',
-                            style: TextStyle(color: Colors.white38, fontSize: 11),
+                            style: DialogChrome.bodyStyle(
+                                    compact: true, dim: true)
+                                .copyWith(fontSize: compact ? 10 : 11),
                           ),
-                        ),
-                        Expanded(
-                          child: ListView(
-                            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                            children: [
-                              for (final group in DebugPlaceJump.groups) ...[
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
-                                  child: Text(
-                                    group.toUpperCase(),
-                                    style: const TextStyle(
-                                      color: Color(0xFF66FFAA),
-                                      fontSize: 11,
-                                      letterSpacing: 2,
-                                      fontWeight: FontWeight.w700,
+                          SizedBox(height: compact ? 8 : 10),
+                          Expanded(
+                            child: ListView(
+                              padding: EdgeInsets.zero,
+                              children: [
+                                for (final group in DebugPlaceJump.groups) ...[
+                                  Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                        0, compact ? 8 : 10, 0, compact ? 4 : 6),
+                                    child: Text(
+                                      group.toUpperCase(),
+                                      style: DialogChrome.speakerStyle(
+                                        _accent.withValues(alpha: 0.85),
+                                        compact: true,
+                                      ).copyWith(
+                                        fontSize: compact ? 9.5 : 10.5,
+                                        letterSpacing: 2,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                for (final p in DebugPlaceJump.places
-                                    .where((e) => e.group == group))
-                                  _PlaceTile(
-                                    place: p,
-                                    onTap: () => onWarp(context, p),
-                                  ),
+                                  for (final p in DebugPlaceJump.places
+                                      .where((e) => e.group == group))
+                                    Padding(
+                                      padding: EdgeInsets.only(
+                                          bottom: compact ? 5 : 6),
+                                      child: DialogChrome.listButton(
+                                        label: p.label,
+                                        blurb: p.blurb,
+                                        accent: _accent,
+                                        compact: compact,
+                                        onTap: () => onWarp(context, p),
+                                      ),
+                                    ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -421,49 +455,6 @@ class DebugPlaceJumpPanel extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _PlaceTile extends StatelessWidget {
-  final DebugPlace place;
-  final VoidCallback onTap;
-  const _PlaceTile({required this.place, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Material(
-        color: const Color(0xFF12181E),
-        borderRadius: BorderRadius.circular(6),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(6),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  place.label,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.4,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  place.blurb,
-                  style: const TextStyle(color: Colors.white54, fontSize: 11, height: 1.3),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

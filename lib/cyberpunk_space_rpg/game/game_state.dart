@@ -56,8 +56,8 @@ class GameState {
   /// Shown when the game is finished.
   static const endingText = 'The Aetherians live on.';
 
-  // 1 woods, 2 city, 3 ruins, 4 core, 5 lantern town, 6 canal works
-  // (0 before any map is ready).
+  // 1 woods, 2 city, 3 ruins, 4 core, 5 lantern town, 6 canal works,
+  // 7 frost hollow (0 before any map is ready).
   static int _level = 0;
   static int _step = 0;
 
@@ -78,6 +78,8 @@ class GameState {
   static const _l5Town = 0;
   // Level 6 steps (side district)
   static const _l6Works = 0;
+  // Level 7 steps (winter side biome)
+  static const _l7Winter = 0;
 
   /// Tiled map stem and region id for each level, as stored in the save.
   static const mapIds = {
@@ -87,6 +89,7 @@ class GameState {
     4: 'world4',
     5: 'world5',
     6: 'world6',
+    7: 'world7',
   };
   static const regionIds = {
     1: 'woods',
@@ -95,6 +98,7 @@ class GameState {
     4: 'core',
     5: 'town',
     6: 'works',
+    7: 'winter',
   };
 
   static bool hasVisitedRegion(String regionId) =>
@@ -144,6 +148,8 @@ class GameState {
       case 5:
         portalUnlocked.value = true;
       case 6:
+        portalUnlocked.value = true;
+      case 7:
         portalUnlocked.value = true;
       default:
         portalUnlocked.value = true;
@@ -223,6 +229,13 @@ class GameState {
   static void resetMap6() {
     _level = 6;
     _step = _l6Works;
+    portalUnlocked.value = true;
+    _refresh();
+  }
+
+  static void resetMap7() {
+    _level = 7;
+    _step = _l7Winter;
     portalUnlocked.value = true;
     _refresh();
   }
@@ -396,6 +409,8 @@ class GameState {
       case 6:
         return job ??
             'Elias\'s junk stall (sell / trash salvage) · crane west · east road → City';
+      case 7:
+        return job ?? 'Frost Hollow · frozen pond · south path → Woods';
     }
     return '';
   }

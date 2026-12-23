@@ -26,6 +26,14 @@ class HudLayout {
   /// Extra Flutter text scale on desktop (world zoom does not affect HUD).
   static const desktopTextScale = 1.15;
 
+  /// Outer inset of the top HUD (health, chips, tracker). Phone pins the
+  /// left edge so MENU / HP / XP sit on the usable screen; SafeArea still
+  /// owns cutout / notch. Desktop keeps the 12px margin on every side.
+  static EdgeInsets topHudPadding() {
+    final left = isTouch ? 0.0 : 12.0;
+    return EdgeInsets.fromLTRB(left, 12, 12, 0);
+  }
+
   /// Top chip row (MENU / glimmer / day-night) — larger on desktop monitors.
   static double get chipFont => isTouch ? 10.0 : 13.0;
   static double get chipIcon => isTouch ? 13.0 : 16.0;

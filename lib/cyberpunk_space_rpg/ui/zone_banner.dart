@@ -18,6 +18,7 @@ class ZoneBanner extends StatefulWidget {
     'ruins': 'assets/images/ui/zone_banners/ruins.png',
     'core': 'assets/images/ui/zone_banners/core.png',
     'town': 'assets/images/ui/zone_banners/town.png',
+    'winter': 'assets/images/ui/zone_banners/winter.png',
   };
 
   static const fadeDuration = Duration(milliseconds: 400);
@@ -33,6 +34,7 @@ class ZoneBanner extends StatefulWidget {
         'ruins' => const Color(0xFFFFAADD),
         'core' => const Color(0xFFAAFFEE),
         'town' => const Color(0xFFFFE08A),
+        'winter' => const Color(0xFFCCEEFF),
         _ => DialogChrome.cyan,
       };
 

@@ -13,9 +13,9 @@ void main() {
         expect(File('assets/images/${e.value}').existsSync(), isTrue, reason: e.value);
         expect(e.value, contains('_night.png'));
       }
-      expect(NightTilesets.sheets.length, 5);
+      expect(NightTilesets.sheets.length, 6);
       expect(NightTilesets.buildings.length, 7);
-      expect(NightTilesets.props.length, 20);
+      expect(NightTilesets.props.length, 21);
       expect(
         NightTilesets.props.containsKey('obstacles/sweetroot_stump_plain.png'),
         isTrue,

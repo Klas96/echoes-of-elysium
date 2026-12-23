@@ -13,16 +13,21 @@ import 'sfx_audio_port.dart';
 /// Shoot uses MediaPlayer + round-robin (never Android SoundPool / lowLatency):
 /// SoundPool `seek` after `stop` hung ~30s (EOE-55 / #123), and `stop`+`resume`
 /// on SoundPool still missed shots (#143). MediaPlayer keeps the clip prepared
-/// under [ReleaseMode.stop]; native `stop` is pause+seek(0) without releasing.
-/// Fire must be `stop` → `setVolume` → `resume` on the warmed source — never
-/// `play(AssetSource)`, which re-`setSource`s and `prepareAsync`s every shot
-/// (EOE-103 lag after #143). Never Dart `seek` (30s seekComplete hang).
+/// under [ReleaseMode.stop].
 ///
-/// Footstep / damage / portal / chime / heal stay on a **single** MediaPlayer
-/// each and use awaited `play(AssetSource)`. EOE-118 tried shoot's unawaited
-/// stop→resume warm path on those singles; overlapping jog footsteps thrashed
-/// one player (shoot avoids that with a 4-slot pool) and made walk lag worse
-/// (EOE-119). Do not reintroduce single-player unawaited stop→resume.
+/// Fire must **not** call `stop()` before Dart `seek(0)`: Android `stop` is
+/// pause + a *second* async `seekTo(0)`. That leftover `seekComplete` can
+/// unblock Dart `seek` early (#207 race) and the extra native seek adds lag
+/// Klas still heard after #207. Use `pause` → await `seek(0)` → `setVolume` →
+/// `resume` on the warmed source. Never `play(AssetSource)` (EOE-103
+/// prepareAsync). Never skip the awaited seek (EOE-151 EOF silence). SoundPool
+/// seek hangs; MediaPlayer seekComplete is fine.
+///
+/// Footstep / damage / portal / chime / heal use the same warmed MediaPlayer
+/// replay, but **awaited** on a single player each. EOE-118's unawaited
+/// stop→resume on those singles thrashed one player under jog footsteps
+/// (EOE-119). Do not make one-shot fire unawaited. Short SFX are PCM WAV so
+/// MediaPlayer seek/start is not waiting on MP3 decode.
 ///
 /// VO reuses a warmed MediaPlayer on Android/iOS (stop→play chain; VO assets
 /// change per line so re-setSource is required). Dispose+recreate every line
@@ -70,13 +75,14 @@ class SfxManager {
   double _userVolume = 1.0;
   bool _enabled = true;
 
-  static const _footAsset = 'audio/sfx/footstep_grass.mp3';
-  static const _damageAsset = 'audio/sfx/damage_hit.mp3';
-  static const _portalAsset = 'audio/sfx/portal.mp3';
+  /// PCM WAV — MediaPlayer seek/start is cheaper than MP3 on Android.
+  static const _footAsset = 'audio/sfx/footstep_grass.wav';
+  static const _damageAsset = 'audio/sfx/damage_hit.wav';
+  static const _portalAsset = 'audio/sfx/portal.wav';
   /// PCM WAV — short combat one-shot; kept as WAV for snappy MediaPlayer decode.
   static const _shootAsset = 'audio/sfx/shoot.wav';
   static const _chimeAsset = 'audio/sfx/computer_beep.wav';
-  static const _healAsset = 'audio/sfx/health_pickup.mp3';
+  static const _healAsset = 'audio/sfx/health_pickup.wav';
 
   static const _shootSlots = 4;
 
@@ -170,6 +176,14 @@ class SfxManager {
         _heal!.setReleaseMode(ReleaseMode.stop),
         _voice!.setReleaseMode(ReleaseMode.stop),
       ]);
+      // Decode one-shots once so play is pause→seek→resume (no prepareAsync).
+      await Future.wait([
+        _footstep!.setSource(AssetSource(_footAsset)),
+        _damage!.setSource(AssetSource(_damageAsset)),
+        _portal!.setSource(AssetSource(_portalAsset)),
+        _chime!.setSource(AssetSource(_chimeAsset)),
+        _heal!.setSource(AssetSource(_healAsset)),
+      ]);
       _ready = true;
       await _applyVolumes();
       // Await warm so the first phone shot is not create/decode-on-play.
@@ -195,7 +209,7 @@ class SfxManager {
           final p = portFactory();
           await p.setPlayerMode(mode);
           await _safeContext(p, mix);
-          // stop (not release) so stop→resume keeps MediaPlayer prepared.
+          // stop (not release) so pause→seek→resume keeps MediaPlayer prepared.
           await p.setReleaseMode(ReleaseMode.stop);
           // Decode once here; _fireShoot only resume()s this source.
           await p.setSource(AssetSource(_shootAsset));
@@ -253,11 +267,17 @@ class SfxManager {
     if (p == null) return;
     final gen = (_oneShotGen[p] = (_oneShotGen[p] ?? 0) + 1);
     try {
-      await p.stop();
+      // Pause (not stop): Android stop seeks asynchronously and its
+      // seekComplete can unblock the Dart seek early. Await seek(0) so
+      // resume never starts at EOF (EOE-151). Awaited so a single footstep
+      // player is not thrashed (EOE-119).
+      await p.pause();
+      if (_oneShotGen[p] != gen || !_audible) return;
+      await p.seek(Duration.zero);
       if (_oneShotGen[p] != gen || !_audible) return;
       await p.setVolume(_volumeForAsset(asset));
       if (_oneShotGen[p] != gen || !_audible) return;
-      await p.play(AssetSource(asset));
+      await p.resume();
     } catch (e) {
       debugPrint('SfxManager play($asset): $e');
     }
@@ -293,12 +313,15 @@ class SfxManager {
   Future<void> _fireShoot(SfxAudioPort p, double vol) async {
     final gen = (_oneShotGen[p] = (_oneShotGen[p] ?? 0) + 1);
     try {
-      // MediaPlayer + ReleaseMode.stop: native stop is pause+seek(0) and
-      // keeps the player prepared. resume() starts instantly from the source
-      // warmed in _ensureShootPlayers. Do NOT play(AssetSource) — that resets
-      // MediaPlayer and waits on prepareAsync every shot (EOE-103). Do NOT
-      // Dart seek (EOE-55 seekComplete hang on SoundPool; still slow on MP).
-      await p.stop();
+      // MediaPlayer + ReleaseMode.stop: pause keeps the player prepared
+      // without a native async seek. Await Dart seek so resume never races
+      // ahead of seekComplete (EOE-151). Do NOT stop() first — leftover
+      // seekComplete from stop's seekTo(0) can complete Dart seek early and
+      // the extra seek adds lag. Do NOT play(AssetSource) (EOE-103). Seek is
+      // MediaPlayer-only; never pair with SoundPool/lowLatency (EOE-55).
+      await p.pause();
+      if (_oneShotGen[p] != gen || !_audible) return;
+      await p.seek(Duration.zero);
       if (_oneShotGen[p] != gen || !_audible) return;
       await p.setVolume(vol);
       if (_oneShotGen[p] != gen || !_audible) return;

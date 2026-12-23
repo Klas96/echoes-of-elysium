@@ -24,9 +24,11 @@ import '../components/story_gate.dart';
 import '../components/ambient_prop_fx.dart';
 import '../components/lamp_light.dart';
 import 'well_rested.dart';
+import '../audio/audio_lifecycle.dart';
 import '../audio/audio_unlock.dart';
 import '../audio/music_manager.dart';
 import '../creatures/bonds.dart';
+import '../creatures/winter_north.dart';
 import '../creatures/creature_components.dart';
 import '../creatures/creature_species.dart';
 import '../creatures/day_cycle.dart';
@@ -717,6 +719,9 @@ int? _destLevel(String raw) {
     case '6':
     case 'works':
       return 6;
+    case '7':
+    case 'winter':
+      return 7;
     default:
       return int.tryParse(raw);
   }
@@ -731,12 +736,14 @@ Map<String, ObjectBuilder> _mapObjects(String mapId) => {
       'mapexit': (p) {
         final dest = _destLevel((p.others['dest'] ?? '').toString());
         if (dest == null) {
-          throw ArgumentError('mapexit on $mapId needs dest=woods|city|town|ruins|core|works');
+          throw ArgumentError('mapexit on $mapId needs dest=woods|city|town|ruins|core|works|winter');
         }
         final entry = (p.others['entry'] ?? 'north').toString().toLowerCase();
+        final unlockKind = (p.others['unlock'] ?? '').toString();
         final needUnlock = p.others['unlock'] == true ||
             p.others['unlock'] == 'true' ||
-            (p.others['unlock'] ?? '').toString() == 'portal';
+            unlockKind == 'portal' ||
+            unlockKind == 'friends';
         final size = Vector2(
           p.size.x > 0 ? p.size.x : 64,
           p.size.y > 0 ? p.size.y : 48,
@@ -745,20 +752,26 @@ Map<String, ObjectBuilder> _mapObjects(String mapId) => {
         // opens (fragments + boulder), that image simply disappears — no
         // open-road overlay; the map tiles underneath are the road.
         final woodsSouthCity = mapId == 'world' && dest == 2 && needUnlock;
+        final woodsNorthWinter = mapId == 'world' && dest == 7;
         return MapEdgeExit(
           p.position,
           size,
           destLevel: dest,
           entrySide: entry,
-          canExit: needUnlock
-              ? () => Travel.portalUsable(GameState.level)
-              : () => true,
+          canExit: unlockKind == 'friends'
+              ? () => WinterNorth.isOpen
+              : needUnlock
+                  ? () => Travel.portalUsable(GameState.level)
+                  : () => true,
           lockedTitle: (p.others['lockedTitle'] ?? 'PATH CLOSED').toString(),
           lockedBody: (p.others['lockedBody'] ??
                   'Something still holds this road. Check your objective.')
               .toString(),
-          lockedSpritePath:
-              woodsSouthCity ? 'obstacles/woods_south_exit_locked.png' : null,
+          lockedSpritePath: woodsSouthCity
+              ? 'obstacles/woods_south_exit_locked.png'
+              : woodsNorthWinter
+                  ? 'obstacles/woods_north_exit_locked.png'
+                  : null,
           openSpritePath: null,
           beforeExit: () {
             final region = GameState.regionIds[GameState.levelForMap(mapId)] ?? '';
@@ -1076,24 +1089,31 @@ class _CustomMapGameState extends State<CustomMapGame> with WidgetsBindingObserv
     // (EOE-86 — MusicManager also mutes + drops focus; see pauseForAppLifecycle).
     // Also clear WASD — browsers drop KeyUp on tab switch, which left Kaela
     // walking forever (and off the map).
+    //
+    // Do NOT pause audio on inactive — see [shouldPauseGameAudio] (EOE-151).
+    if (shouldPauseGameAudio(state)) {
+      // Fire-and-forget: flag flips synchronously inside MusicManager before
+      // the first await, so in-flight play() cannot restart audible BGM.
+      MusicManager().pauseForAppLifecycle();
+      SfxManager().pauseForAppLifecycle();
+      GameInput.onFocusLost();
+      if (_activeGame != null) {
+        SaveService.saveNow();
+      }
+      return;
+    }
     switch (state) {
       case AppLifecycleState.inactive:
-      case AppLifecycleState.paused:
-      case AppLifecycleState.hidden:
-      case AppLifecycleState.detached:
-        // Fire-and-forget: flag flips synchronously inside MusicManager before
-        // the first await, so in-flight play() cannot restart audible BGM.
-        MusicManager().pauseForAppLifecycle();
-        SfxManager().pauseForAppLifecycle();
         GameInput.onFocusLost();
-        if (state != AppLifecycleState.inactive && _activeGame != null) {
-          SaveService.saveNow();
-        }
         break;
       case AppLifecycleState.resumed:
         MusicManager().resumeForAppLifecycle();
         SfxManager().resumeForAppLifecycle();
         GameInput.onFocusGained();
+        break;
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.detached:
         break;
     }
   }
@@ -1301,6 +1321,7 @@ const _regionNames = {
   'core': 'Gaia\'s Core',
   'town': 'Lantern Town',
   'works': 'Canal Works',
+  'winter': 'Frost Hollow',
 };
 
 String _saveSummary(SaveData d) {
@@ -1322,6 +1343,8 @@ Widget _screenForMap(String mapId) {
       return const Map5GameScreen();
     case 'world6':
       return const Map6GameScreen();
+    case 'world7':
+      return const Map7GameScreen();
     default:
       return const CustomMapGameScreen();
   }
@@ -1471,38 +1494,63 @@ class _EdgeTravelOverlayState extends State<_EdgeTravelOverlay> {
 Future<bool> _confirmCoreActivation(BuildContext context) async {
   if (Memories.allFound) return true;
   final hints = Memories.missingHints;
+  const accent = Color(0xFFFFAA44);
   final go = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: const Color(0xFF06060F),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: const Color(0xFFFFAA44).withValues(alpha: 0.7)),
-      ),
-      title: const Text('Memories incomplete',
-          style: TextStyle(
-              color: Color(0xFFFFAA44), fontSize: 18, letterSpacing: 1)),
-      content: Text(
-        'You carry ${Memories.progressLabel} Aetherian memories.\n'
-        'Activate now and Voss will not fully stand down — the story ends unfinished.\n\n'
-        'Still missing:\n'
-        '${hints.map((h) => '· $h').join('\n')}\n\n'
-        'You can close this gate and return for the rest.',
-        style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.55),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('KEEP SEARCHING',
-              style: TextStyle(color: Colors.white54, letterSpacing: 1)),
+    barrierColor: Colors.black54,
+    builder: (ctx) {
+      final compact = DialogChrome.compactOf(MediaQuery.sizeOf(ctx));
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Material(
+              color: Colors.transparent,
+              child: DialogChrome.panel(
+                accent: accent,
+                compact: compact,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DialogChrome.speakerLabel(
+                        'MEMORIES INCOMPLETE', accent, compact: compact),
+                    SizedBox(height: compact ? 8 : 10),
+                    Text(
+                      'You carry ${Memories.progressLabel} Aetherian memories.\n'
+                      'Activate now and Voss will not fully stand down — the story ends unfinished.\n\n'
+                      'Still missing:\n'
+                      '${hints.map((h) => '· $h').join('\n')}\n\n'
+                      'You can close this gate and return for the rest.',
+                      style: DialogChrome.bodyStyle(compact: compact),
+                    ),
+                    SizedBox(height: compact ? 12 : 16),
+                    DialogChrome.choiceButton(
+                      label: 'ACTIVATE ANYWAY',
+                      accent: accent,
+                      filled: true,
+                      compact: compact,
+                      wide: true,
+                      onTap: () => Navigator.pop(ctx, true),
+                    ),
+                    SizedBox(height: compact ? 6 : 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: DialogChrome.textAction(
+                        label: 'KEEP SEARCHING',
+                        compact: compact,
+                        onTap: () => Navigator.pop(ctx, false),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('ACTIVATE ANYWAY',
-              style: TextStyle(color: Color(0xFFFFAA44), letterSpacing: 1)),
-        ),
-      ],
-    ),
+      );
+    },
   );
   return go == true;
 }
@@ -1535,6 +1583,8 @@ String _musicAssetForMap(String mapId) {
     case 'world3':
     case 'world5':
       return 'assets/audio/music/Neon_Mirage.mp3';
+    case 'world7':
+      return 'assets/audio/music/Whispering_Pines.mp3';
     case 'world4':
       return 'assets/audio/music/Echoes_of_the Deep_Mine.mp3';
     default:
@@ -1661,6 +1711,7 @@ String _mapAssetForLevel(int level) => switch (level) {
       4 => 'maps/world4.tmj',
       5 => 'maps/world5.tmj',
       6 => 'maps/world6.tmj',
+      7 => 'maps/world7.tmj',
       _ => 'maps/world.tmj',
     };
 
@@ -1792,6 +1843,8 @@ Future<void> _startLevel(BonfireGameInterface game, int level) async {
       GameState.resetMap5();
     case 6:
       GameState.resetMap6();
+    case 7:
+      GameState.resetMap7();
     default:
       GameState.resetMap1();
   }
@@ -2396,6 +2449,58 @@ class Map6GameScreen extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
+// Map 7 — Frost Hollow
+// ---------------------------------------------------------------------------
+
+class Map7GameScreen extends StatelessWidget {
+  const Map7GameScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: _handleDebugKey,
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: Stack(children: [
+          BonfireWidget(
+            focusNode: GameInput.focusNode,
+            playerControllers: _playerControllers(),
+            player: CustomPlayer(Vector2.zero()),
+            map: CustomMap('maps/world7.tmj', objectsBuilder: _mapObjects('world7')),
+            cameraConfig: CameraConfig(moveOnlyMapArea: true, zoom: HudLayout.worldZoom),
+            overlayBuilderMap: {
+              'portalReached': (ctx, game) =>
+                  _PortalOverlay(game: game, fromLevel: 7),
+              'edgeTravel': (ctx, game) => _EdgeTravelOverlay(game: game),
+            },
+            onReady: (game) async {
+              await _startLevel(game, 7);
+              MusicManager().play('assets/audio/music/Whispering_Pines.mp3');
+            },
+          ),
+          _mapPointer(),
+          const NightTint(),
+          const _Vignette(),
+          const GameHud(),
+          const _NpcDialogueLayer(),
+          const TalkPrompt(),
+          const InteractPromptLayer(),
+          const ToastLayer(),
+          const _CalmLayer(),
+          if (kDebugMode) _DebugOverlay(),
+          const JournalOverlay(),
+          const EquipmentOverlay(),
+          const ShopOverlay(),
+          const JunkShopOverlay(),
+          const QuestBoardOverlay(),
+        ]),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
 // NPC Dialogue Layer
 // ---------------------------------------------------------------------------
 
@@ -2829,7 +2934,7 @@ class GameHudState extends State<GameHud> {
         child: SafeArea(
           bottom: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            padding: HudLayout.topHudPadding(),
             child: LayoutBuilder(builder: (context, box) {
               final screen = MediaQuery.sizeOf(context);
               final trackerWidth = HudLayout.trackerMaxWidth(box.maxWidth);
@@ -3262,6 +3367,8 @@ class _PortalOverlay extends StatelessWidget {
   final int fromLevel;
   const _PortalOverlay({required this.game, required this.fromLevel});
 
+  static const _accent = DialogChrome.cyan;
+
   Future<void> _go(BuildContext context, TravelDest d) async {
     game.overlays.remove('portalReached');
     await _travelTo(context, d);
@@ -3301,119 +3408,128 @@ class _PortalOverlay extends StatelessWidget {
       subtitle = here == null ? 'Choose where to go.' : 'Return to a place you know.';
     }
 
-    return SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 420),
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 22),
-            decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.88),
-              border: Border.all(color: const Color(0xFF00FFFF), width: 2),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text('AETHERIAN GATE',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          color: Color(0xFF00FFFF),
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 4)),
+    final screen = MediaQuery.sizeOf(context);
+    final compact = DialogChrome.compactOf(screen);
+
+    return Material(
+      color: Colors.black54,
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: DialogChrome.maxWidthOf(screen).clamp(0, 420),
+              ),
+              child: DialogChrome.panel(
+                accent: _accent,
+                compact: compact,
+                padding: EdgeInsets.fromLTRB(
+                  compact ? 14 : 20,
+                  compact ? 12 : 16,
+                  compact ? 14 : 20,
+                  compact ? 10 : 14,
                 ),
-                if (here != null) ...[
-                  const SizedBox(height: 4),
-                  Text(here.title,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white38, fontSize: 11, letterSpacing: 1)),
-                ],
-                const SizedBox(height: 6),
-                Text(subtitle,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white60, fontSize: 12, height: 1.5)),
-                const SizedBox(height: 16),
-                if (empty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      'No destinations yet.\nFinish this region\'s objective to open the path.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white38, fontSize: 13, height: 1.5),
-                    ),
-                  ),
-                if (canActivateCore) ...[
-                  _CyberButton(
-                    label: Memories.allFound
-                        ? 'ACTIVATE CORE RECORD'
-                        : 'ACTIVATE CORE · ${Memories.progressLabel}',
-                    filled: true,
-                    color: Memories.allFound
-                        ? const Color(0xFF00FF88)
-                        : const Color(0xFFFFAA44),
-                    onTap: () async {
-                      final ok = await _confirmCoreActivation(context);
-                      if (!ok || !context.mounted) return;
-                      game.overlays.remove('portalReached');
-                      await _activateCoreRecord(context);
-                    },
-                  ),
-                  if (cont != null || returns.isNotEmpty) const SizedBox(height: 14),
-                ],
-                if (cont != null)
-                  _TravelDestButton(
-                    label: 'CONTINUE TO ${cont.title.toUpperCase()}',
-                    blurb: cont.blurb,
-                    primary: true,
-                    onTap: () => _go(context, cont),
-                  ),
-                if (returns.isNotEmpty) ...[
-                  if (cont != null || canActivateCore) ...[
-                    const SizedBox(height: 14),
-                    Text(
-                        returns.any((d) => d.level == 5)
-                            ? 'SIDE PATHS / RETURN'
-                            : 'RETURN',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            color: Colors.white30,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 2)),
-                    const SizedBox(height: 8),
-                  ],
-                  ...returns.map((d) => Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: _TravelDestButton(
-                          label: d.level == 5
-                              ? 'Lantern Town (market)'
-                              : d.title,
-                          blurb: d.level == 5 ? d.blurb : null,
-                          accent: d.level == 5
-                              ? const Color(0xFFFFE08A)
-                              : const Color(0xFF00FFCC),
-                          onTap: () => _go(context, d),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DialogChrome.speakerLabel(
+                        'AETHERIAN GATE', _accent, compact: compact),
+                    if (here != null) ...[
+                      SizedBox(height: compact ? 4 : 6),
+                      Text(
+                        here.title,
+                        style: DialogChrome.bodyStyle(compact: true, dim: true)
+                            .copyWith(fontSize: compact ? 10 : 11),
+                      ),
+                    ],
+                    SizedBox(height: compact ? 6 : 8),
+                    Text(subtitle,
+                        style: DialogChrome.bodyStyle(compact: compact, dim: true)
+                            .copyWith(fontSize: compact ? 11.5 : 12.5)),
+                    SizedBox(height: compact ? 12 : 16),
+                    if (empty)
+                      Padding(
+                        padding: EdgeInsets.symmetric(vertical: compact ? 8 : 12),
+                        child: Text(
+                          'No destinations yet.\nFinish this region\'s objective to open the path.',
+                          style: DialogChrome.bodyStyle(compact: compact, dim: true),
                         ),
-                      )),
-                ],
-                const SizedBox(height: 12),
-                Center(
-                  child: TextButton(
-                    onPressed: () => game.overlays.remove('portalReached'),
-                    style: TextButton.styleFrom(
-                        side: const BorderSide(color: Colors.white24),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 10)),
-                    child: const Text('NOT YET',
-                        style: TextStyle(color: Colors.white38)),
-                  ),
+                      ),
+                    if (canActivateCore) ...[
+                      DialogChrome.choiceButton(
+                        label: Memories.allFound
+                            ? 'ACTIVATE CORE RECORD'
+                            : 'ACTIVATE CORE · ${Memories.progressLabel}',
+                        accent: Memories.allFound
+                            ? const Color(0xFF00FF88)
+                            : const Color(0xFFFFAA44),
+                        filled: true,
+                        compact: compact,
+                        wide: true,
+                        onTap: () async {
+                          final ok = await _confirmCoreActivation(context);
+                          if (!ok || !context.mounted) return;
+                          game.overlays.remove('portalReached');
+                          await _activateCoreRecord(context);
+                        },
+                      ),
+                      if (cont != null || returns.isNotEmpty)
+                        SizedBox(height: compact ? 10 : 14),
+                    ],
+                    if (cont != null)
+                      DialogChrome.listButton(
+                        label: 'CONTINUE TO ${cont.title.toUpperCase()}',
+                        blurb: cont.blurb,
+                        primary: true,
+                        accent: _accent,
+                        compact: compact,
+                        onTap: () => _go(context, cont),
+                      ),
+                    if (returns.isNotEmpty) ...[
+                      if (cont != null || canActivateCore) ...[
+                        SizedBox(height: compact ? 10 : 14),
+                        Text(
+                          returns.any((d) => d.level == 5)
+                              ? 'SIDE PATHS / RETURN'
+                              : 'RETURN',
+                          style: DialogChrome.speakerStyle(
+                                  DialogChrome.mute, compact: true)
+                              .copyWith(
+                            fontSize: compact ? 9 : 10,
+                            letterSpacing: 2,
+                          ),
+                        ),
+                        SizedBox(height: compact ? 6 : 8),
+                      ],
+                      ...returns.map((d) => Padding(
+                            padding: EdgeInsets.only(bottom: compact ? 5 : 6),
+                            child: DialogChrome.listButton(
+                              label: d.level == 5
+                                  ? 'Lantern Town (market)'
+                                  : d.title,
+                              blurb: d.level == 5 ? d.blurb : null,
+                              accent: d.level == 5
+                                  ? const Color(0xFFFFE08A)
+                                  : _accent,
+                              compact: compact,
+                              onTap: () => _go(context, d),
+                            ),
+                          )),
+                    ],
+                    SizedBox(height: compact ? 8 : 12),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: DialogChrome.textAction(
+                        label: 'NOT YET',
+                        compact: compact,
+                        onTap: () => game.overlays.remove('portalReached'),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -3427,110 +3543,70 @@ class _TownPortalOverlay extends StatelessWidget {
   final BonfireGame game;
   const _TownPortalOverlay({required this.game});
 
+  static const _accent = Color(0xFFFFE08A);
+
   @override
   Widget build(BuildContext context) {
     final town = Travel.byLevel(5)!;
-    return SafeArea(
-      child: Center(
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 380),
-          margin: const EdgeInsets.all(16),
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 22),
-          decoration: BoxDecoration(
-            color: Colors.black.withOpacity(0.88),
-            border: Border.all(color: const Color(0xFFFFE08A), width: 2),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('LANTERN GATE',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      color: Color(0xFFFFE08A),
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 3)),
-              const SizedBox(height: 8),
-              const Text(
-                'A quiet side path into Lantern Town — Mira\'s market, rest, and gear.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.5),
-              ),
-              const SizedBox(height: 18),
-              _TravelDestButton(
-                label: 'ENTER LANTERN TOWN',
-                blurb: town.blurb,
-                primary: true,
-                accent: const Color(0xFFFFE08A),
-                onTap: () async {
-                  game.overlays.remove('portalTown');
-                  await _travelTo(context, town);
-                },
-              ),
-              const SizedBox(height: 12),
-              Center(
-                child: TextButton(
-                  onPressed: () => game.overlays.remove('portalTown'),
-                  style: TextButton.styleFrom(
-                      side: const BorderSide(color: Colors.white24),
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10)),
-                  child: const Text('NOT YET', style: TextStyle(color: Colors.white38)),
+    final screen = MediaQuery.sizeOf(context);
+    final compact = DialogChrome.compactOf(screen);
+
+    return Material(
+      color: Colors.black54,
+      child: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: DialogChrome.maxWidthOf(screen).clamp(0, 380),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: DialogChrome.panel(
+                accent: _accent,
+                compact: compact,
+                padding: EdgeInsets.fromLTRB(
+                  compact ? 14 : 20,
+                  compact ? 12 : 16,
+                  compact ? 14 : 20,
+                  compact ? 10 : 14,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DialogChrome.speakerLabel(
+                        'LANTERN GATE', _accent, compact: compact),
+                    SizedBox(height: compact ? 6 : 8),
+                    Text(
+                      'A quiet side path into Lantern Town — Mira\'s market, rest, and gear.',
+                      style: DialogChrome.bodyStyle(compact: compact, dim: true)
+                          .copyWith(fontSize: compact ? 11.5 : 12.5),
+                    ),
+                    SizedBox(height: compact ? 14 : 18),
+                    DialogChrome.listButton(
+                      label: 'ENTER LANTERN TOWN',
+                      blurb: town.blurb,
+                      primary: true,
+                      accent: _accent,
+                      compact: compact,
+                      onTap: () async {
+                        game.overlays.remove('portalTown');
+                        await _travelTo(context, town);
+                      },
+                    ),
+                    SizedBox(height: compact ? 8 : 12),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: DialogChrome.textAction(
+                        label: 'NOT YET',
+                        compact: compact,
+                        onTap: () => game.overlays.remove('portalTown'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TravelDestButton extends StatelessWidget {
-  final String label;
-  final String? blurb;
-  final VoidCallback onTap;
-  final bool primary;
-  final Color accent;
-  const _TravelDestButton({
-    required this.label,
-    required this.onTap,
-    this.blurb,
-    this.primary = false,
-    this.accent = const Color(0xFF00FFFF),
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          width: double.infinity,
-          padding: EdgeInsets.symmetric(horizontal: 14, vertical: primary ? 14 : 10),
-          decoration: BoxDecoration(
-            color: accent.withOpacity(primary ? 0.16 : 0.06),
-            border: Border.all(color: accent.withOpacity(primary ? 0.85 : 0.4), width: primary ? 2 : 1),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label,
-                  style: TextStyle(
-                      color: accent,
-                      fontWeight: FontWeight.bold,
-                      fontSize: primary ? 14 : 13,
-                      letterSpacing: primary ? 1.2 : 0.5)),
-              if (blurb != null) ...[
-                const SizedBox(height: 3),
-                Text(blurb!,
-                    style: const TextStyle(color: Colors.white54, fontSize: 11, height: 1.35)),
-              ],
-            ],
+            ),
           ),
         ),
       ),
