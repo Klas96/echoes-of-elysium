@@ -70,9 +70,16 @@ void clearState() {
   HudLayout.trackerCollapsed.value = false;
 }
 
-Future<void> pumpHud(WidgetTester tester, Size size, {bool talk = false}) async {
+Future<void> pumpHud(
+  WidgetTester tester,
+  Size size, {
+  bool talk = false,
+  FakeViewPadding padding = FakeViewPadding.zero,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
+  tester.view.padding = padding;
+  tester.view.viewPadding = padding;
   addTearDown(tester.view.reset);
   busyState(talk: talk);
   await tester.pumpWidget(const MaterialApp(
@@ -139,8 +146,16 @@ void main() {
   }
 
   test('compact chips below 560 px wide', () {
-    expect(HudLayout.compactChips(412 - 24), isTrue);
-    expect(HudLayout.compactChips(915 - 24), isFalse);
+    // Tests default to Android (isTouch): phone HUD has 0 left + 12 right.
+    expect(HudLayout.topHudPadding(), const EdgeInsets.fromLTRB(0, 12, 12, 0));
+    expect(HudLayout.compactChips(412 - HudLayout.topHudPadding().horizontal), isTrue);
+    expect(HudLayout.compactChips(915 - HudLayout.topHudPadding().horizontal), isFalse);
+  });
+
+  test('desktop keeps the 12px HUD margin', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    expect(HudLayout.topHudPadding(), const EdgeInsets.fromLTRB(12, 12, 12, 0));
   });
 
   test('status cluster width beats the old 140px stub', () {
@@ -225,23 +240,68 @@ void main() {
     }
   });
 
-  testWidgets('HP/XP tracks match the chip button row width', (tester) async {
-    await pumpHud(tester, const Size(412, 915));
-    CustomPlayer.healthNotifier.value = CustomPlayer.maxHealth;
-    SaveService.data.xp = 25;
-    Progression.revision.value++;
-    await tester.pump();
+  testWidgets('phone HUD pins health and chips to the left edge', (tester) async {
+    // Android is landscape-locked; 915x412 is the phone play size.
+    for (final size in const [Size(915, 412), Size(412, 915), Size(360, 800)]) {
+      await pumpHud(tester, size);
+      final health = rectOf(tester, 'hud-health')!;
+      final chips = rectOf(tester, 'hud-chips')!;
+      expect(health.left, closeTo(0, 0.5),
+          reason: 'health inset ${health.left} at $size');
+      expect(chips.left, closeTo(0, 0.5),
+          reason: 'chips inset ${chips.left} at $size');
+    }
+  });
 
-    final cluster = tester.getRect(find.byKey(const ValueKey('hud-bar-cluster')));
-    final chips = tester.getRect(find.byKey(const ValueKey('hud-chips')));
-    final health = find.byKey(const ValueKey('hud-health'));
-    final fills = find.descendant(of: health, matching: find.byType(ColoredBox));
-    expect(fills, findsWidgets);
-    final hpFill = tester.getRect(find.byWidget(fills.evaluate().first.widget));
-    // Portrait: bars + chip slot share the Expanded column beside the tracker.
-    expect(cluster.width, closeTo(chips.width, 1.0));
-    expect(hpFill.width, greaterThan(140),
-        reason: 'bars should stretch past the old 140px stub');
-    expect(hpFill.width, closeTo(chips.width - 2, 2.0));
+  testWidgets('phone HUD keeps a left cutout inset so bars are not clipped',
+      (tester) async {
+    const size = Size(915, 412);
+    const cutout = 48.0;
+    await pumpHud(
+      tester,
+      size,
+      padding: const FakeViewPadding(left: cutout),
+    );
+    final health = rectOf(tester, 'hud-health')!;
+    final chips = rectOf(tester, 'hud-chips')!;
+    expect(health.left, closeTo(cutout, 0.5));
+    expect(chips.left, closeTo(cutout, 0.5));
+    expect(health.left, greaterThanOrEqualTo(cutout - 0.5));
+  });
+
+  testWidgets('desktop HUD keeps the 12px left margin', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    try {
+      await pumpHud(tester, const Size(1440, 900));
+      expect(rectOf(tester, 'hud-health')!.left, closeTo(12, 0.5));
+      expect(rectOf(tester, 'hud-chips')!.left, closeTo(12, 0.5));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('HP/XP tracks match the chip button row width', (tester) async {
+    for (final size in const [Size(412, 915), Size(915, 412)]) {
+      await pumpHud(tester, size);
+      CustomPlayer.healthNotifier.value = CustomPlayer.maxHealth;
+      SaveService.data.xp = 25;
+      Progression.revision.value++;
+      await tester.pump();
+
+      final cluster = tester.getRect(find.byKey(const ValueKey('hud-bar-cluster')));
+      final chips = tester.getRect(find.byKey(const ValueKey('hud-chips')));
+      final health = find.byKey(const ValueKey('hud-health'));
+      final fills = find.descendant(of: health, matching: find.byType(ColoredBox));
+      expect(fills, findsWidgets);
+      final hpFill = tester.getRect(find.byWidget(fills.evaluate().first.widget));
+      // Bars + chip slot share the cluster; they must not stretch into MENU.
+      expect(cluster.width, closeTo(chips.width, 1.0), reason: 'cluster vs chips at $size');
+      expect(hpFill.width, greaterThan(140),
+          reason: 'bars should stretch past the old 140px stub at $size');
+      expect(hpFill.width, closeTo(chips.width - 2, 2.0),
+          reason: 'fill vs chips at $size');
+      expect(hpFill.left, closeTo(chips.left, 1.0),
+          reason: 'bars should share the chip left edge at $size');
+    }
   });
 }
