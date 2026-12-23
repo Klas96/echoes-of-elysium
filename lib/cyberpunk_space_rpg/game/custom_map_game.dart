@@ -28,6 +28,7 @@ import '../audio/audio_lifecycle.dart';
 import '../audio/audio_unlock.dart';
 import '../audio/music_manager.dart';
 import '../creatures/bonds.dart';
+import '../creatures/winter_north.dart';
 import '../creatures/creature_components.dart';
 import '../creatures/creature_species.dart';
 import '../creatures/day_cycle.dart';
@@ -718,6 +719,9 @@ int? _destLevel(String raw) {
     case '6':
     case 'works':
       return 6;
+    case '7':
+    case 'winter':
+      return 7;
     default:
       return int.tryParse(raw);
   }
@@ -732,12 +736,14 @@ Map<String, ObjectBuilder> _mapObjects(String mapId) => {
       'mapexit': (p) {
         final dest = _destLevel((p.others['dest'] ?? '').toString());
         if (dest == null) {
-          throw ArgumentError('mapexit on $mapId needs dest=woods|city|town|ruins|core|works');
+          throw ArgumentError('mapexit on $mapId needs dest=woods|city|town|ruins|core|works|winter');
         }
         final entry = (p.others['entry'] ?? 'north').toString().toLowerCase();
+        final unlockKind = (p.others['unlock'] ?? '').toString();
         final needUnlock = p.others['unlock'] == true ||
             p.others['unlock'] == 'true' ||
-            (p.others['unlock'] ?? '').toString() == 'portal';
+            unlockKind == 'portal' ||
+            unlockKind == 'friends';
         final size = Vector2(
           p.size.x > 0 ? p.size.x : 64,
           p.size.y > 0 ? p.size.y : 48,
@@ -746,20 +752,26 @@ Map<String, ObjectBuilder> _mapObjects(String mapId) => {
         // opens (fragments + boulder), that image simply disappears — no
         // open-road overlay; the map tiles underneath are the road.
         final woodsSouthCity = mapId == 'world' && dest == 2 && needUnlock;
+        final woodsNorthWinter = mapId == 'world' && dest == 7;
         return MapEdgeExit(
           p.position,
           size,
           destLevel: dest,
           entrySide: entry,
-          canExit: needUnlock
-              ? () => Travel.portalUsable(GameState.level)
-              : () => true,
+          canExit: unlockKind == 'friends'
+              ? () => WinterNorth.isOpen
+              : needUnlock
+                  ? () => Travel.portalUsable(GameState.level)
+                  : () => true,
           lockedTitle: (p.others['lockedTitle'] ?? 'PATH CLOSED').toString(),
           lockedBody: (p.others['lockedBody'] ??
                   'Something still holds this road. Check your objective.')
               .toString(),
-          lockedSpritePath:
-              woodsSouthCity ? 'obstacles/woods_south_exit_locked.png' : null,
+          lockedSpritePath: woodsSouthCity
+              ? 'obstacles/woods_south_exit_locked.png'
+              : woodsNorthWinter
+                  ? 'obstacles/woods_north_exit_locked.png'
+                  : null,
           openSpritePath: null,
           beforeExit: () {
             final region = GameState.regionIds[GameState.levelForMap(mapId)] ?? '';
@@ -1309,6 +1321,7 @@ const _regionNames = {
   'core': 'Gaia\'s Core',
   'town': 'Lantern Town',
   'works': 'Canal Works',
+  'winter': 'Frost Hollow',
 };
 
 String _saveSummary(SaveData d) {
@@ -1330,6 +1343,8 @@ Widget _screenForMap(String mapId) {
       return const Map5GameScreen();
     case 'world6':
       return const Map6GameScreen();
+    case 'world7':
+      return const Map7GameScreen();
     default:
       return const CustomMapGameScreen();
   }
@@ -1568,6 +1583,8 @@ String _musicAssetForMap(String mapId) {
     case 'world3':
     case 'world5':
       return 'assets/audio/music/Neon_Mirage.mp3';
+    case 'world7':
+      return 'assets/audio/music/Whispering_Pines.mp3';
     case 'world4':
       return 'assets/audio/music/Echoes_of_the Deep_Mine.mp3';
     default:
@@ -1694,6 +1711,7 @@ String _mapAssetForLevel(int level) => switch (level) {
       4 => 'maps/world4.tmj',
       5 => 'maps/world5.tmj',
       6 => 'maps/world6.tmj',
+      7 => 'maps/world7.tmj',
       _ => 'maps/world.tmj',
     };
 
@@ -1825,6 +1843,8 @@ Future<void> _startLevel(BonfireGameInterface game, int level) async {
       GameState.resetMap5();
     case 6:
       GameState.resetMap6();
+    case 7:
+      GameState.resetMap7();
     default:
       GameState.resetMap1();
   }
@@ -2405,6 +2425,58 @@ class Map6GameScreen extends StatelessWidget {
             onReady: (game) async {
               await _startLevel(game, 6);
               MusicManager().play('assets/audio/music/Neon_Shadows.mp3');
+            },
+          ),
+          _mapPointer(),
+          const NightTint(),
+          const _Vignette(),
+          const GameHud(),
+          const _NpcDialogueLayer(),
+          const TalkPrompt(),
+          const InteractPromptLayer(),
+          const ToastLayer(),
+          const _CalmLayer(),
+          if (kDebugMode) _DebugOverlay(),
+          const JournalOverlay(),
+          const EquipmentOverlay(),
+          const ShopOverlay(),
+          const JunkShopOverlay(),
+          const QuestBoardOverlay(),
+        ]),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Map 7 — Frost Hollow
+// ---------------------------------------------------------------------------
+
+class Map7GameScreen extends StatelessWidget {
+  const Map7GameScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: _handleDebugKey,
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: Stack(children: [
+          BonfireWidget(
+            focusNode: GameInput.focusNode,
+            playerControllers: _playerControllers(),
+            player: CustomPlayer(Vector2.zero()),
+            map: CustomMap('maps/world7.tmj', objectsBuilder: _mapObjects('world7')),
+            cameraConfig: CameraConfig(moveOnlyMapArea: true, zoom: HudLayout.worldZoom),
+            overlayBuilderMap: {
+              'portalReached': (ctx, game) =>
+                  _PortalOverlay(game: game, fromLevel: 7),
+              'edgeTravel': (ctx, game) => _EdgeTravelOverlay(game: game),
+            },
+            onReady: (game) async {
+              await _startLevel(game, 7);
+              MusicManager().play('assets/audio/music/Whispering_Pines.mp3');
             },
           ),
           _mapPointer(),

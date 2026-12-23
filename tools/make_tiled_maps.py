@@ -18,6 +18,7 @@ only .json/.tsj), and writes:
   <out>/world4.tmj  Gaia Core         (tileset core)
   <out>/world5.tmj  Lantern Town hub  (tileset city)
   <out>/world6.tmj  Canal Works yard  (tileset junkyard; west of City SW)
+  <out>/world7.tmj  Frost Hollow      (tileset winter; north of Woods)
   <out>/tilesets/<name>.png
   <preview>/preview_world*.png        (only with --preview: render + walkability)
 
@@ -1203,8 +1204,10 @@ def place_mapexit(lv, side, cx, dest, entry, half=2, unlock=False, **extra):
     """Trigger strip just inside the opened edge. [entry] = spawn side on dest map."""
     W, H, Tloc = lv.W, lv.H, T
     props = dict(dest=dest, entry=entry, **extra)
-    if unlock:
+    if unlock is True:
         props["unlock"] = "portal"
+    elif unlock:
+        props["unlock"] = str(unlock)
     if side == "south":
         x0 = max(0, (cx - half) * Tloc)
         lv.obj("mapexit", x0, (H - 2) * Tloc, (half * 2 + 1) * Tloc, 2 * Tloc, **props)
@@ -1337,7 +1340,8 @@ def map1():
              d1=(16, 33.5),
              # NEW expansion places (east wilds + nest reconnect)
              willow=(58, 9), watch=(64, 18), fern=(60, 28), oldroad=(56, 36),
-             nestloop=(14, 44))
+             nestloop=(14, 44),
+             northgate=(34, 2.5))
     trails = [
         ["spawn", "h1", "cross"],                   # crash → crossroads
         ["h1", "cabin"],
@@ -1358,16 +1362,18 @@ def map1():
         ["egrove", "watch"],                        # grove → watchtower
         ["watch", "fern", "oldroad", "meadow"],     # east wilds down to meadow
         ["nest", "nestloop", "f3", "brook"],        # nest spur reconnects
+        ["ridge", "northgate"],                     # north spur → Frost Hollow (locked until all friends)
     ]
     def route_pts(r):
         return [P[k] for k in r]
     for r in trails:
         carve_route(lv, route_pts(r), 2.0)
     big = dict(cross=5.5, asha=4.6, pond=5.2, meadow=4.6, spawn=4.6, egrove=4.4, whollow=3.8,
-               nest=4.8, nestbend=2.8, willow=3.6, watch=4.0, fern=3.4, oldroad=3.2, nestloop=2.8)
+               nest=4.8, nestbend=2.8, willow=3.6, watch=4.0, fern=3.4, oldroad=3.2, nestloop=2.8,
+               northgate=3.0)
     for k in ("spawn", "h1", "cabin", "ridge", "pond", "cross", "d2", "ebend", "egrove", "whollow",
               "hollow", "swbend", "nestbend", "nest", "asha", "h2", "brook", "meadow", "f3",
-              "willow", "watch", "fern", "oldroad", "nestloop"):
+              "willow", "watch", "fern", "oldroad", "nestloop", "northgate"):
         disk_carve(lv.floor, *P[k], big.get(k, 3.2))
     rect_carve(lv.floor, 16, 2, 24, 9)                # ranger cabin clearing
     seg_carve(lv.floor, P["exit"], (P["exit"][0], south), 2.0)
@@ -1417,8 +1423,7 @@ def map1():
     wall[:, :2] = True
     wall[:, -2:] = True
     wall[:2, :] = True
-    # south edge opened later by open_map_edge; leave rows 2.. alone here.
-    # (north stays sealed — no north exit on this map.)
+    # south/north edges opened later by open_map_edge; leave rows 2.. alone here.
     # Egrove's clearing disk opens flanks around the thorns; seal both sides
     # (and the pocket corners) so the fragment is only entered through the gate.
     wall[26:29, 49] = True
@@ -1577,6 +1582,18 @@ def map1():
                   lockedTitle="WOODS EDGE",
                   lockedBody="The road south is blocked. The woods still want something from you.")
     place_entry(lv, "south", P["exit"][0], P["exit"][1] - 1.0)    # arriving back from the City
+    # North spur → Frost Hollow. Tiles stay open; MapEdgeExit seals until all
+    # six woods animals are befriended (unlock=friends).
+    nx = int(P["northgate"][0])
+    open_map_edge(lv, "north", nx, half=2)
+    retile_woods_edge(lv, ts, path, water, "north", nx, half=2)
+    place_mapexit(lv, "north", nx, dest="winter", entry="south", half=2, unlock="friends",
+                  lockedTitle="FROST GATE",
+                  lockedBody="The north pines stay shut until every woods animal is a friend.")
+    place_entry(lv, "north", P["northgate"][0], P["northgate"][1] + 1.4)  # arriving back from Frost Hollow
+    place(lv, "examine", P["northgate"][0] + 1.6, P["northgate"][1] + 2.2,
+          id="woods_frost_gate", title="FROST GATE",
+          text="North of the ridge the pines go white. The path stays shut until every woods animal is a friend: Glowmoth, Vine Fox, Stone Turtle, Puffcap, Brookling, Hushdeer.")
     # One backup per stage: spawn only (no mid-woods rings).
     place(lv, "checkpoint", *P["spawn"], label="Crash Site")
     # Kaela's diagnostic skiff (landmark crashed_ship at 2,4) — lore on the
@@ -1628,7 +1645,8 @@ WOODS_RESERVED = ((43.5, 8.5), (44, 12.5), (47.5, 20.5), (13, 19), (40, 12.5), (
                   # expansion clearings / new examines
                   (58, 9), (64, 18), (60, 28), (56, 36), (14, 44),
                   (58.5, 10.8), (63.2, 19.5), (60.6, 28), (57, 35.2), (14.8, 44),
-                  (58.8, 28.8), (65.5, 17.2))
+                  (58.8, 28.8), (65.5, 17.2),
+                  (34, 2.5), (34, 4.0))
 
 # keep props off the main-route gates (x0, y0, x1, y1 tiles, end exclusive)
 GATE_CLEAR = ((35, 10, 40, 15), (49, 24, 53, 31), (39, 48, 44, 52))
@@ -2645,10 +2663,114 @@ def map6():
     lv.write("world6.tmj", "tilesets/junkyard.png")
     return ts
 
+# =============================================================== MAP 7: Frost Hollow
+def map7():
+    """Frost Hollow — winter biome north of the Whispering Woods.
+
+    South edge walks back to the Woods north spur. Two rings around a frozen
+    pond and a pine hollow so the snowfield reads as a place, not a stub."""
+    ts = Tileset("winter")
+    lv = Level(ts, 48, 36, seed=23)
+    lv.rings_min = 1
+    south = lv.H - 0.5
+    P = dict(spawn=(24, 32), meadow=(24, 24), pond=(16, 16), ridge=(34, 14),
+             hollow=(24, 10), west=(10, 22), east=(38, 22))
+    trails = [
+        ["spawn", "meadow", "hollow"],
+        ["meadow", "west", "pond", "hollow"],
+        ["meadow", "east", "ridge", "hollow"],
+        ["pond", "ridge"],
+    ]
+    def route_pts(r):
+        return [P[k] for k in r]
+    for r in trails:
+        carve_route(lv, route_pts(r), 2.0)
+    big = dict(spawn=3.6, meadow=4.4, pond=4.0, ridge=3.6, hollow=4.2, west=3.0, east=3.0)
+    for k in P:
+        disk_carve(lv.floor, *P[k], big.get(k, 3.2))
+    sx = int(P["spawn"][0])
+    seg_carve(lv.floor, P["spawn"], (P["spawn"][0], south), 2.0)
+    wall = clean_walls(~lv.floor)
+    lv.floor = ~wall
+    wall[:, :2] = True
+    wall[:, -2:] = True
+    wall[:2, :] = True
+    # Interior pine stands the trails loop around (ring metric needs holes
+    # that do not touch the map border). Clear a 2-tile snow ring first so
+    # leftover forest cannot 8-connect the stand to the outer wall.
+    for x0, y0, x1, y1 in ((18, 17, 26, 23), (28, 16, 36, 22)):
+        wall[y0 - 2 : y1 + 2, x0 - 2 : x1 + 2] = False
+        wall[y0:y1, x0:x1] = True
+    lv.floor = ~wall
+    water = np.zeros_like(wall)
+    disk_carve(water, 16.2, 15.4, 2.2)
+    disk_carve(water, 14.6, 14.2, 1.5)
+    disk_carve(water, 17.6, 14.8, 1.3)
+    water &= lv.floor
+    path = np.zeros_like(wall)
+    for r in trails:
+        carve_route(lv, route_pts(r), 1.1, path)
+    seg_carve(path, P["spawn"], (P["spawn"][0], south), 1.1)
+    disk_carve(path, *P["meadow"], 2.4)
+    path &= lv.floor & ~water
+    path = clean_walls(path, border=0) & path
+    for y in range(lv.H):
+        for x in range(lv.W):
+            if wall[y, x] or not (water[y, x] or path[y, x]):
+                lv.ground[y, x] = blob(ts, "grass-forest", wall, x, y, lv.rng)
+            if water[y, x]:
+                lv.ground[y, x] = blob(ts, "grass-water", water, x, y, lv.rng)
+            if path[y, x]:
+                lv.ground[y, x] = blob(ts, "grass-path", path, x, y, lv.rng)
+    for r in trails:
+        carve_route(lv, route_pts(r), 2.5, lv.keepout)
+    lv.keepout_hard = np.zeros_like(wall)
+    for k, (x, y) in P.items():
+        disk_carve(lv.keepout, x, y, 2.6)
+        disk_carve(lv.keepout_hard, x, y, 1.5)
+    for x0, y0, x1, y1 in ((18, 17, 26, 23), (28, 16, 36, 22)):
+        rect_carve(lv.keepout, x0 - 2, y0 - 2, x1 + 2, y1 + 2)
+        rect_carve(lv.keepout_hard, x0 - 1, y0 - 1, x1 + 1, y1 + 1)
+    for name, x, y in (("signpost", 22, 30), ("lantern", 26, 23), ("lantern", 22, 11),
+                       ("signpost", 32, 15), ("signpost", 12, 18)):
+        landmark(lv, name, x, y)
+    fringe = lv.fringe(wall)
+    edge = lv.path_edge()
+    trees = ["tree_green", "tree_teal", "tree_blue", "tree_pine", "tree_big"]
+    bush = ["bush_green", "bush_glow", "rock_small", "rock_moss"]
+    lv.scatter_on(trees, 28, fringe, min_dist=2.4)
+    lv.scatter_on(["log", "stump"], 8, fringe, min_dist=4.0)
+    lv.scatter_on(bush, 12, edge, min_dist=3.0)
+    lv.scatter_on(["flowers"], 8, edge, min_dist=3.6)
+    lv.vignette(*P["meadow"], [
+        ("flowers", 2, 1), ("rock_moss", -2, 0), ("bush_green", 1, -2),
+    ])
+    lv.vignette(*P["hollow"], [
+        ("flowers", -1, 1), ("stump", 2, 0), ("bush_glow", 0, -2),
+    ])
+    lv.vignette(*P["pond"], [
+        ("rock_moss", 2, 2), ("rock_small", -2, 1), ("bush_green", 1, 2),
+    ])
+    lv.promote_props_to_objects("rock_moss")
+    place(lv, "spawn", *P["spawn"])
+    place(lv, "checkpoint", *P["spawn"], label="Frost Hollow")
+    place(lv, "health", P["ridge"][0] - 1.2, P["ridge"][1] + 0.6)
+    place(lv, "stash", P["hollow"][0] + 1.4, P["hollow"][1] + 0.8, glimmer=18)
+    place(lv, "examine", P["meadow"][0] - 2.2, P["meadow"][1] + 0.4,
+          id="winter_frost_plaque", title="FROST PLAQUE",
+          text="The animals opened this hollow. Snow keeps what the woods remember.",
+          clue="frost_hollow")
+    open_map_edge(lv, "south", sx, half=2)
+    retile_woods_edge(lv, ts, path, water, "south", sx, half=2)
+    place_mapexit(lv, "south", sx, dest="woods", entry="north", half=2)
+    place_entry(lv, "south", P["spawn"][0], P["spawn"][1] - 1.0)
+    lv.write("world7.tmj", "tilesets/winter.png")
+    return ts
+
 if __name__ == "__main__":
     os.makedirs(os.path.join(OUT, "tilesets"), exist_ok=True)
-    for n in ("woods", "city", "cyberpunk", "core", "junkyard"):
+    for n in ("woods", "city", "cyberpunk", "core", "junkyard", "winter"):
         src = os.path.join(TSDIR, f"{n}.png")
         if os.path.isfile(src):
             shutil.copy(src, os.path.join(OUT, "tilesets", f"{n}.png"))
-    map1(); map2(); map3(); map4(); map5(); map6()
+    map1(); map2(); map3(); map4(); map5(); map6(); map7()

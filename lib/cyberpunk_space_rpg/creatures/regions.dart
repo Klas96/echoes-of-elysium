@@ -38,6 +38,7 @@ class Regions {
         'town' => 'Lantern Town',
         'core' => 'the Core',
         'works' => 'Canal Works',
+        'winter' => 'Frost Hollow',
         _ => region,
       };
 }
