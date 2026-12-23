@@ -1314,7 +1314,7 @@ def map1():
     grows east (+16) so new optional regions hang off the old east grove and
     pond without relocating the crash, Asha, or City exit:
 
-        crash ── h1 ── cabin ─── ridge ─── pond (frag) ── willow creek (NEW)
+        crash ── h1 ── cabin ─── ridge ─── pond (frag) ── willow creek (NEW) ── frost gate N
           │        \\                  /      │              │
         west       CROSSROADS ── east bend ──┤── egrove ── watchtower (NEW)
         hollow    /     │              \\     │   (frag)        │
@@ -1341,7 +1341,7 @@ def map1():
              # NEW expansion places (east wilds + nest reconnect)
              willow=(58, 9), watch=(64, 18), fern=(60, 28), oldroad=(56, 36),
              nestloop=(14, 44),
-             northgate=(34, 2.5))
+             northgate=(63, 2.5))
     trails = [
         ["spawn", "h1", "cross"],                   # crash → crossroads
         ["h1", "cabin"],
@@ -1362,7 +1362,7 @@ def map1():
         ["egrove", "watch"],                        # grove → watchtower
         ["watch", "fern", "oldroad", "meadow"],     # east wilds down to meadow
         ["nest", "nestloop", "f3", "brook"],        # nest spur reconnects
-        ["ridge", "northgate"],                     # north spur → Frost Hollow (locked until all friends)
+        ["willow", "northgate"],                    # NE spur → Frost Hollow (locked until all friends)
     ]
     def route_pts(r):
         return [P[k] for k in r]
@@ -1502,7 +1502,8 @@ def map1():
                        # East wilds beacons (new)
                        ("signpost", 55, 10), ("lantern", 57, 8), ("lantern", 59, 10),
                        ("signpost", 62, 17), ("radio_dish", 63, 15),
-                       ("signpost", 58, 27), ("signpost", 54, 35)):
+                       ("signpost", 58, 27), ("signpost", 54, 35),
+                       ("signpost", 60, 5)):
         landmark(lv, name, x, y)
     place_friendship_stone_ring(lv)
     # Decor: authored lanterns (colliding — random scatter can seal secret paths),
@@ -1582,8 +1583,8 @@ def map1():
                   lockedTitle="WOODS EDGE",
                   lockedBody="The road south is blocked. The woods still want something from you.")
     place_entry(lv, "south", P["exit"][0], P["exit"][1] - 1.0)    # arriving back from the City
-    # North spur → Frost Hollow. Tiles stay open; MapEdgeExit seals until all
-    # six woods animals are befriended (unlock=friends).
+    # Northeast spur (willow creek) → Frost Hollow. Tiles stay open; MapEdgeExit
+    # seals until all six woods animals are befriended (unlock=friends).
     nx = int(P["northgate"][0])
     open_map_edge(lv, "north", nx, half=2)
     retile_woods_edge(lv, ts, path, water, "north", nx, half=2)
@@ -1591,9 +1592,9 @@ def map1():
                   lockedTitle="FROST GATE",
                   lockedBody="The north pines stay shut until every woods animal is a friend.")
     place_entry(lv, "north", P["northgate"][0], P["northgate"][1] + 1.4)  # arriving back from Frost Hollow
-    place(lv, "examine", P["northgate"][0] + 1.6, P["northgate"][1] + 2.2,
+    place(lv, "examine", P["northgate"][0] - 1.8, P["northgate"][1] + 2.2,
           id="woods_frost_gate", title="FROST GATE",
-          text="North of the ridge the pines go white. The path stays shut until every woods animal is a friend: Glowmoth, Vine Fox, Stone Turtle, Puffcap, Brookling, Hushdeer.")
+          text="Northeast of the willow creek the pines go white. The path stays shut until every woods animal is a friend: Glowmoth, Vine Fox, Stone Turtle, Puffcap, Brookling, Hushdeer.")
     # One backup per stage: spawn only (no mid-woods rings).
     place(lv, "checkpoint", *P["spawn"], label="Crash Site")
     # Kaela's diagnostic skiff (landmark crashed_ship at 2,4) — lore on the
@@ -1646,7 +1647,7 @@ WOODS_RESERVED = ((43.5, 8.5), (44, 12.5), (47.5, 20.5), (13, 19), (40, 12.5), (
                   (58, 9), (64, 18), (60, 28), (56, 36), (14, 44),
                   (58.5, 10.8), (63.2, 19.5), (60.6, 28), (57, 35.2), (14.8, 44),
                   (58.8, 28.8), (65.5, 17.2),
-                  (34, 2.5), (34, 4.0))
+                  (63, 2.5), (63, 4.0), (61.2, 4.7))
 
 # keep props off the main-route gates (x0, y0, x1, y1 tiles, end exclusive)
 GATE_CLEAR = ((35, 10, 40, 15), (49, 24, 53, 31), (39, 48, 44, 52))

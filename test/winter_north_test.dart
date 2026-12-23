@@ -43,16 +43,22 @@ void main() {
   test('woods north exit unlocks on the friendship gate, not the south portal', () {
     final tmj = jsonDecode(File('assets/images/maps/world.tmj').readAsStringSync()) as Map;
     final layer = (tmj['layers'] as List).firstWhere((l) => l['name'] == 'gameplay') as Map;
-    final exits = [
-      for (final o in (layer['objects'] as List).cast<Map>())
-        if (o['name'] == 'mapexit')
-          {
-            for (final p in (o['properties'] as List? ?? [])) p['name'] as String: p['value'],
-          },
-    ];
-    final north = exits.firstWhere((p) => p['dest'] == 'winter');
+    final northObj = (layer['objects'] as List).cast<Map>().firstWhere((o) {
+      if (o['name'] != 'mapexit') return false;
+      final p = {
+        for (final prop in (o['properties'] as List? ?? []))
+          prop['name'] as String: prop['value'],
+      };
+      return p['dest'] == 'winter';
+    });
+    final north = {
+      for (final p in (northObj['properties'] as List? ?? []))
+        p['name'] as String: p['value'],
+    };
     expect(north['unlock'], 'friends');
     expect(north['entry'], 'south');
     expect(north['lockedTitle'], 'FROST GATE');
+    // Northeast of the 72-wide Woods: willow / watchtower corner, not the ridge.
+    expect((northObj['x'] as num) / 32, greaterThan(56));
   });
 }

@@ -109,9 +109,9 @@ class DebugPlaceJump {
       id: 'woods_north',
       label: 'Woods · Frost gate',
       group: 'Maps',
-      blurb: 'North ridge path toward Frost Hollow',
+      blurb: 'Northeast willow path toward Frost Hollow',
       level: 1,
-      spawnX: 1072,
+      spawnX: 2000,
       spawnY: 160,
     ),
     DebugPlace(
