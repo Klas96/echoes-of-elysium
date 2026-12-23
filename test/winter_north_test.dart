@@ -130,11 +130,47 @@ void main() {
     expect(tileCollides(tiles[data[w - 1].toInt() - firstGid]!), isTrue);
   });
 
+  test('Frost Hollow memory shard sits on the frozen pond', () {
+    final tmj = jsonDecode(File('assets/images/maps/world7.tmj').readAsStringSync()) as Map;
+    final winter = (tmj['tilesets'] as List).cast<Map>().firstWhere((t) => t['name'] == 'winter');
+    final firstGid = winter['firstgid'] as int;
+    final tiles = {
+      for (final t in (winter['tiles'] as List).cast<Map>()) t['id'] as int: t,
+    };
+    final ground = (tmj['layers'] as List).cast<Map>().firstWhere((l) => l['name'] == 'ground');
+    final w = tmj['width'] as int;
+    final data = (ground['data'] as List).cast<num>();
+    final layer = (tmj['layers'] as List).firstWhere((l) => l['name'] == 'gameplay') as Map;
+    final shards = (layer['objects'] as List).cast<Map>().where((o) => o['name'] == 'fragment').toList();
+    expect(shards, hasLength(1));
+    final shard = shards.single;
+    final cx = ((shard['x'] as num) + (shard['width'] as num) / 2) / 32;
+    final cy = ((shard['y'] as num) + (shard['height'] as num) / 2) / 32;
+    final tx = cx.floor();
+    final ty = cy.floor();
+    final gid = data[ty * w + tx].toInt();
+    final tile = tiles[gid - firstGid]!;
+    final props = tileProps(tile);
+    expect(isIce(props), isTrue, reason: 'shard should sit on ice at $tx,$ty');
+    expect(tileCollides(tile), isFalse);
+    // Pickup ids persist like other map fragments: world7:fragment:<x>_<y>
+    expect('world7:fragment:${(shard['x'] as num).round()}_${(shard['y'] as num).round()}',
+        'world7:fragment:490_474');
+  });
+
   test('Whispering Woods pond water still blocks walking', () {
     final tmj = jsonDecode(File('assets/images/maps/world.tmj').readAsStringSync()) as Map;
     final woods = (tmj['tilesets'] as List).cast<Map>().firstWhere((t) => t['name'] == 'woods');
     final water = (woods['tiles'] as List).cast<Map>().firstWhere((t) => t['id'] == 12);
     expect(tileProps(water)['ground'], 'water');
     expect(tileCollides(water), isTrue);
+  });
+
+  test('winter lantern sheet differs from the woods lantern, woods art stays', () {
+    final woods = File('tools/tilesets/woods.png').readAsBytesSync();
+    final winter = File('tools/tilesets/winter.png').readAsBytesSync();
+    expect(winter, isNot(equals(woods)));
+    expect(File('tools/tilesets/winter_lantern.png').existsSync(), isTrue);
+    expect(File('assets/images/maps/tilesets/winter.png').existsSync(), isTrue);
   });
 }
