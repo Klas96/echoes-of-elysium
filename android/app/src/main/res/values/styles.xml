@@ -7,6 +7,8 @@
         <item name="android:windowBackground">@drawable/launch_background</item>
         <!-- Hide status bar during splash; nav bar is cleared in MainActivity. -->
         <item name="android:windowFullscreen">true</item>
+        <!-- Draw into landscape side cutouts; HUD insets only when they overlap. -->
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
     <!-- Theme applied to the Android Window as soon as the process has started.
          This theme determines the color of the Android Window while your
@@ -17,5 +19,6 @@
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">?android:colorBackground</item>
         <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 </resources>

@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' show DisplayFeatureType;
 
 import 'package:flutter/foundation.dart'
     show ValueNotifier, defaultTargetPlatform, TargetPlatform;
@@ -27,11 +28,51 @@ class HudLayout {
   static const desktopTextScale = 1.15;
 
   /// Outer inset of the top HUD (health, chips, tracker). Phone pins the
-  /// left edge so MENU / HP / XP sit on the usable screen; SafeArea still
-  /// owns cutout / notch. Desktop keeps the 12px margin on every side.
-  static EdgeInsets topHudPadding() {
-    final left = isTouch ? 0.0 : 12.0;
+  /// left edge so MENU / HP / XP sit on the usable screen. A left cutout
+  /// only insets the bars when it actually overlaps the top HUD band;
+  /// a mid-edge punch-hole in landscape must not shove HP/XP right.
+  /// Desktop keeps the 12px margin on every side.
+  ///
+  /// Pass [media] from *outside* the HUD [SafeArea] so left padding is
+  /// still the view inset (phone HUD owns the left edge itself).
+  static EdgeInsets topHudPadding([MediaQueryData? media]) {
+    final left =
+        isTouch ? (media == null ? 0.0 : touchTopHudLeft(media)) : 12.0;
     return EdgeInsets.fromLTRB(left, 12, 12, 0);
+  }
+
+  /// Phone left inset for the top HUD. Uses cutout bounds when Android
+  /// reports them; otherwise keeps [MediaQueryData.padding] so a left
+  /// system bar or unknown cutout still cannot clip the bars.
+  static double touchTopHudLeft(MediaQueryData media) {
+    final pad = media.padding.left;
+    // Landscape phone HUD (KAELA / HP / XP / chips) sits in this top band.
+    final hudBand = min(180.0, media.size.height * 0.45);
+    var cutoutRight = 0.0;
+    var sawLeftCutout = false;
+    var overlapsHud = false;
+    for (final feature in media.displayFeatures) {
+      if (feature.type != DisplayFeatureType.cutout &&
+          feature.type != DisplayFeatureType.unknown) {
+        continue;
+      }
+      final bounds = feature.bounds;
+      if (bounds.left > 1.0 || bounds.width <= 0 || bounds.height <= 0) {
+        continue;
+      }
+      sawLeftCutout = true;
+      cutoutRight = max(cutoutRight, bounds.right);
+      if (bounds.top < hudBand && bounds.bottom > 0) {
+        overlapsHud = true;
+      }
+    }
+    if (overlapsHud) return max(pad, cutoutRight);
+    if (sawLeftCutout) {
+      // Hole is beside the playfield, below the bars. Drop the cutout's
+      // full-edge inset; keep any leftover system-bar padding.
+      return max(0.0, pad - cutoutRight);
+    }
+    return pad;
   }
 
   /// Top chip row (MENU / glimmer / day-night) — larger on desktop monitors.
@@ -74,7 +115,8 @@ class HudLayout {
       narrow(screen) ? promptBottom(screen) + 160 : promptBottom(screen) + 72;
 
   /// Max width of the quest tracker (top right) next to the health block.
-  static double trackerMaxWidth(double width) => min(220, max(140, (width - 24) * 0.48));
+  static double trackerMaxWidth(double width) =>
+      min(220, max(140, (width - 24) * 0.48));
 
   /// Max tracked jobs listed before collapsing into "+N more".
   static int trackerJobs(Size screen) => screen.height < 500 ? 1 : 2;
@@ -101,7 +143,10 @@ class HudLayout {
       ? const EdgeInsets.fromLTRB(12, 10, 12, 8)
       : const EdgeInsets.fromLTRB(24, 20, 24, 16);
 
-  static double dialogueNameFont(Size screen) => dialogueCompact(screen) ? 9.5 : 11;
-  static double dialogueBodyFont(Size screen) => dialogueCompact(screen) ? 12.5 : 15;
-  static double dialogueBodyHeight(Size screen) => dialogueCompact(screen) ? 1.4 : 1.65;
+  static double dialogueNameFont(Size screen) =>
+      dialogueCompact(screen) ? 9.5 : 11;
+  static double dialogueBodyFont(Size screen) =>
+      dialogueCompact(screen) ? 12.5 : 15;
+  static double dialogueBodyHeight(Size screen) =>
+      dialogueCompact(screen) ? 1.4 : 1.65;
 }
