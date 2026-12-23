@@ -52,6 +52,7 @@ flutter:
     - assets/cutscenes/memory3/
     - assets/cutscenes/memory4/
     - assets/cutscenes/memory5/
+    - assets/cutscenes/memory6/
     - assets/cutscenes/ending_a/
     - assets/cutscenes/ending_b/
 flutter_launcher_icons:

@@ -29,10 +29,19 @@ import 'save_service.dart';
 /// flag `cutscene:memoryN` the moment its fragment is picked up (so quitting
 /// mid-flashback never loses it), and [found] is derived from those flags.
 /// Finding all five ([allFound]) is what makes Voss stand down at the end.
+///
+/// The Frost Hollow ridge shard is a sixth memory. It has its own flashback
+/// and does not consume the five-story queue or change the ending.
 class Memories {
   Memories._();
 
   static const total = 5;
+
+  /// Extra journal memory from the Frost Hollow ridge shard.
+  static const frostMemory = 6;
+
+  /// Story memories plus the Frost Hollow memory, for the journal browser.
+  static const journalTotal = 6;
 
   /// Story flag for the Archivist's gift (fragment 4's source).
   static const archivistGiftFlag = 'archivistGift';
@@ -44,11 +53,13 @@ class Memories {
     3: 'One Who Remembers',
     4: 'Ships Across the Dark',
     5: 'The Lost Child',
+    6: 'Snow Keeps the Names',
   };
 
   static String idFor(int n) => 'memory$n';
 
-  static bool has(int n) => n >= 1 && n <= total && Cutscenes.seen(idFor(n));
+  static bool has(int n) =>
+      n >= 1 && n <= journalTotal && Cutscenes.seen(idFor(n));
 
   static String titleFor(int n) => titles[n] ?? 'Memory $n';
 
@@ -85,6 +96,9 @@ class Memories {
     }
     if (!Cutscenes.seen(idFor(5))) {
       out.add('Ruins · south-west shrine path (past the gate fork)');
+    }
+    if (!Cutscenes.seen(idFor(frostMemory))) {
+      out.add('Frost Hollow · ridge shard (optional, after the frost gate)');
     }
     return out;
   }
@@ -134,6 +148,19 @@ class Memories {
     if (n != null) _enqueue(n);
   }
 
+  /// The Frost Hollow ridge shard. Plays its own memory once; the five-story
+  /// queue is left alone.
+  static void onFrostShardPicked() {
+    if (has(frostMemory)) return;
+    SaveService.data.setFlag(Cutscenes.flagFor(idFor(frostMemory)));
+    // found stays the five-story count; nudge the journal listener anyway.
+    final n = found;
+    foundNotifier.value = -1;
+    foundNotifier.value = n;
+    SaveService.requestAutosave();
+    _enqueue(frostMemory);
+  }
+
   /// From GameState.onNpcTalk: remembers who the open dialogue belongs to.
   static void onNpcTalk(String npc) {
     _talkingTo = npc;
@@ -175,7 +202,8 @@ class Memories {
     }
     _playing = true;
     try {
-      while (_queue.isNotEmpty && identical(game, _game) && game.context.mounted) {
+      while (
+          _queue.isNotEmpty && identical(game, _game) && game.context.mounted) {
         await play(game, _queue.removeAt(0));
       }
     } finally {
@@ -208,7 +236,8 @@ class Memories {
       transitionDuration: fade,
       reverseTransitionDuration: fade,
       pageBuilder: (context, _, __) => _MemoryPage(id: idFor(n)),
-      transitionsBuilder: (context, anim, _, child) => FadeTransition(opacity: anim, child: child),
+      transitionsBuilder: (context, anim, _, child) =>
+          FadeTransition(opacity: anim, child: child),
     ));
     // push() resolves when pop is called; the cutscene Focus is still
     // mounted through the reverse fade — wait it out before reclaiming WASD.

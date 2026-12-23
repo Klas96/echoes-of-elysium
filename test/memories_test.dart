@@ -49,7 +49,8 @@ void main() {
     NpcCharacter.activeDialogue.value = null;
   });
 
-  test('memories are claimed in story order and counted from the save flags', () {
+  test('memories are claimed in story order and counted from the save flags',
+      () {
     expect(Memories.found, 0);
     expect(Memories.collected, isEmpty);
     expect(Memories.next, 1);
@@ -124,24 +125,29 @@ void main() {
     Adventure.setFlag('gaia_hacked_drones');
     Adventure.discover('core_drone_hack');
     expect(Adventure.hasClue('core_drone_hack'), isTrue);
-    expect(Adventure.byId('core_drone_hack')?.title, contains('Swarm Override'));
+    expect(
+        Adventure.byId('core_drone_hack')?.title, contains('Swarm Override'));
     expect(Adventure.endingCoda, contains('swarm still answered'));
     expect(Memories.endingVoss, contains('rewrites their code'));
   });
 
-  test('woods: two fragments + the boulder open the road; city fragments never do', () {
+  test(
+      'woods: two fragments + the boulder open the road; city fragments never do',
+      () {
     GameState.resetMap1();
     GameState.onFragmentCollected();
     expect(GameState.portalUnlocked.value, isFalse);
     expect(GameState.objective.value, contains('Friends of the Woods 0/3'));
     GameState.onFragmentCollected();
-    expect(GameState.portalUnlocked.value, isFalse, reason: 'the fallen boulder still blocks the road');
+    expect(GameState.portalUnlocked.value, isFalse,
+        reason: 'the fallen boulder still blocks the road');
     Gates.open('woods_boulder');
     expect(GameState.portalUnlocked.value, isTrue);
 
     GameState.resetMap2();
     GameState.onFragmentCollected();
-    expect(GameState.portalUnlocked.value, isFalse, reason: 'the Sentinel still guards the city portal');
+    expect(GameState.portalUnlocked.value, isFalse,
+        reason: 'the Sentinel still guards the city portal');
   });
 
   test('city south portal opens only after Archivist talk post-Sentinel', () {
@@ -165,8 +171,10 @@ void main() {
     expect(GameState.portalUnlocked.value, isTrue);
   });
 
-  test("the Archivist's gift is memory 4's source, once, after the Sentinel", () {
-    const archivist = NpcDialogue(name: 'ARCHIVIST', color: Colors.amber, lines: ['...'], voicePaths: []);
+  test("the Archivist's gift is memory 4's source, once, after the Sentinel",
+      () {
+    const archivist = NpcDialogue(
+        name: 'ARCHIVIST', color: Colors.amber, lines: ['...'], voicePaths: []);
     void talk() {
       NpcCharacter.activeDialogue.value = archivist;
       GameState.onNpcTalk('archivist');
@@ -183,7 +191,25 @@ void main() {
     expect(Memories.found, 1, reason: 'only once');
   });
 
-  testWidgets('a flashback pauses the game and resumes it when skipped', (tester) async {
+  test(
+      'Frost Hollow ridge shard claims its own memory and leaves the five-story queue',
+      () {
+    expect(Memories.titleFor(6), 'Snow Keeps the Names');
+    Memories.onFrostShardPicked();
+    expect(Memories.has(6), isTrue);
+    expect(Memories.found, 0, reason: 'story memories stay unclaimed');
+    expect(Memories.next, 1);
+    expect(Memories.allFound, isFalse);
+    Memories.onFrostShardPicked();
+    expect(Memories.has(6), isTrue);
+    expect(SaveService.data.flag('cutscene:memory6'), isTrue);
+    Memories.onFragmentPicked();
+    expect(Memories.has(1), isTrue);
+    expect(Memories.found, 1);
+  });
+
+  testWidgets('a flashback pauses the game and resumes it when skipped',
+      (tester) async {
     late BuildContext ctx;
     await tester.pumpWidget(MaterialApp(
       home: Builder(builder: (c) {

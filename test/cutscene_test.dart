@@ -61,7 +61,8 @@ void main() {
       expect(s.size, const Size(1280, 720));
       // VO panels 1–4, silent Nest video slot, then wreck finale + title.
       expect(s.panels, hasLength(6));
-      expect(s.panels.first.image, 'assets/cutscenes/awakening/awakening_p1.webp');
+      expect(
+          s.panels.first.image, 'assets/cutscenes/awakening/awakening_p1.webp');
       expect(s.panels.first.from, const PanKey(1.0, 0.5, 0.5));
       expect(s.panels.first.to, const PanKey(1.08, 0.45, 0.5));
       expect(s.panels.first.lines.single.text, startsWith('Elysium Colony'));
@@ -118,12 +119,16 @@ void main() {
     });
 
     test('every cutscene folder parses; images, masks and voices exist', () {
-      final dirs = Directory('assets/cutscenes').listSync().whereType<Directory>().toList();
+      final dirs = Directory('assets/cutscenes')
+          .listSync()
+          .whereType<Directory>()
+          .toList();
       final pubspec = File('pubspec.yaml').readAsStringSync();
       expect(dirs.length, greaterThanOrEqualTo(11));
       for (final d in dirs) {
         final id = d.uri.pathSegments.where((x) => x.isNotEmpty).last;
-        expect(pubspec, contains('- assets/cutscenes/$id/'), reason: 'pubspec lists $id');
+        expect(pubspec, contains('- assets/cutscenes/$id/'),
+            reason: 'pubspec lists $id');
         final s = _asset(id);
         expect(s.id, id);
         expect(s.panels, isNotEmpty, reason: id);
@@ -134,7 +139,10 @@ void main() {
             expect(l.text, isNotEmpty);
             final v = l.voice;
             if (v != null && v.isNotEmpty) {
-              expect(File(v.startsWith('assets/') ? v : 'assets/$v').existsSync(), isTrue, reason: v);
+              expect(
+                  File(v.startsWith('assets/') ? v : 'assets/$v').existsSync(),
+                  isTrue,
+                  reason: v);
             }
           }
         }
@@ -145,12 +153,18 @@ void main() {
     });
 
     test('#27: mid-game and ending cutscenes use their own stills', () {
-      const panels = {'after_sentinel': 3, 'archive_ash': 3, 'ending_a': 9, 'ending_b': 3};
+      const panels = {
+        'after_sentinel': 3,
+        'archive_ash': 3,
+        'ending_a': 9,
+        'ending_b': 3
+      };
       for (final e in panels.entries) {
         final s = _asset(e.key);
         expect(s.panels, hasLength(e.value), reason: e.key);
         for (var i = 0; i < s.panels.length; i++) {
-          expect(s.panels[i].image, 'assets/cutscenes/${e.key}/${e.key}_p${i + 1}.webp');
+          expect(s.panels[i].image,
+              'assets/cutscenes/${e.key}/${e.key}_p${i + 1}.webp');
         }
       }
       final endingA = _asset('ending_a');
@@ -164,7 +178,8 @@ void main() {
       expect(beat.replaceFrom, 3);
       expect(beat.replaceTo, 7);
       expect(endingA.slice(0, 3).panels, hasLength(3));
-      expect(endingA.slice(7, 9).panels.last.image, endsWith('ending_a_p9.webp'));
+      expect(
+          endingA.slice(7, 9).panels.last.image, endsWith('ending_a_p9.webp'));
       // Red pulse on the Sentinel's visor: a soft spot, not a mask.
       final visor = _asset('after_sentinel').panels[0].effects.single;
       expect(visor.type, 'pulse');
@@ -223,7 +238,8 @@ void main() {
       expect(File(fx.mask!).existsSync(), isTrue);
       // Peaks one breath in, then keeps breathing.
       expect(fx.amount(0), 0);
-      expect(fx.amount(fx.start + fx.duration * 1.5), closeTo(fx.strength, 1e-6));
+      expect(
+          fx.amount(fx.start + fx.duration * 1.5), closeTo(fx.strength, 1e-6));
     });
 
     test('mask and soft-spot fields', () {
@@ -232,7 +248,8 @@ void main() {
           {"type": "flash", "mask": "assets/x/abs.webp"},
           {"type": "brighten", "center": [0.2, 0.7], "radius": 0.1},
           "pulse green glow on the seed (x0.58, y0.63)",
-          "brighten cyan from the flower over 2 s"]}]}''', basePath: 'assets/cutscenes/t');
+          "brighten cyan from the flower over 2 s"]}]}''',
+          basePath: 'assets/cutscenes/t');
       final fx = s.panels.single.effects;
       expect(fx[0].mask, 'assets/cutscenes/t/m.webp');
       expect(fx[0].strength, 0.5);
@@ -246,8 +263,8 @@ void main() {
       expect(fx[4].duration, 2);
     });
 
-    test('all five memory flashbacks parse', () {
-      for (var n = 1; n <= 5; n++) {
+    test('all memory flashbacks parse', () {
+      for (var n = 1; n <= 6; n++) {
         final s = _asset('memory$n');
         expect(s.id, 'memory$n');
         expect(s.panels, hasLength(n == 5 ? 4 : 3), reason: 'memory$n');
@@ -263,7 +280,8 @@ void main() {
       expect(m3.panels[1].effects.single.center, const Offset(0.58, 0.63));
       expect(m3.speaker('ARCHIVIST').color, const Color(0xFFFFDD44));
       expect(m3.speaker('AETHERIAN').color, const Color(0xFFCC66FF));
-      expect(_asset('memory4').panels[2].effects.single.center, const Offset(0.79, 0.36));
+      expect(_asset('memory4').panels[2].effects.single.center,
+          const Offset(0.79, 0.36));
       expect(_asset('memory5').panels[3].effects.single.type, 'brighten');
     });
 
@@ -334,8 +352,14 @@ void main() {
   });
 
   group('player widget', () {
-    for (final size in const [Size(412, 915), Size(915, 412), Size(1280, 720), Size(320, 480)]) {
-      testWidgets('lays out without overflow at ${size.width.toInt()}x${size.height.toInt()}',
+    for (final size in const [
+      Size(412, 915),
+      Size(915, 412),
+      Size(1280, 720),
+      Size(320, 480)
+    ]) {
+      testWidgets(
+          'lays out without overflow at ${size.width.toInt()}x${size.height.toInt()}',
           (tester) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
@@ -343,10 +367,15 @@ void main() {
         final scene = _asset('awakening');
         final playback = CutscenePlayback(scene)..frozen = true;
         await tester.pumpWidget(MaterialApp(
-            home: Scaffold(body: CutscenePlayer(playback: playback, onFinished: () {}))));
+            home: Scaffold(
+                body: CutscenePlayer(playback: playback, onFinished: () {}))));
         await tester.pump();
         // VO panels 0..3, silent slot 4, wreck finale + title on 5.
-        for (final (panel, title) in const [(0, false), (1, false), (5, true)]) {
+        for (final (panel, title) in const [
+          (0, false),
+          (1, false),
+          (5, true)
+        ]) {
           playback.jumpTo(panel, title: title);
           await tester.pump();
           expect(tester.takeException(), isNull);
@@ -354,7 +383,9 @@ void main() {
           if (title) {
             expect(find.text('ECHOES OF ELYSIUM'), findsOneWidget);
           } else {
-            expect(find.textContaining(scene.panels[panel].lines.first.text, findRichText: true),
+            expect(
+                find.textContaining(scene.panels[panel].lines.first.text,
+                    findRichText: true),
                 findsOneWidget);
           }
         }
@@ -362,7 +393,8 @@ void main() {
         final layout = CutsceneLayout.compute(size, scene.aspectRatio);
         expect(layout.visible.width, greaterThan(0));
         expect(layout.visible.bottom, lessThanOrEqualTo(size.height));
-        await tester.pump(const Duration(seconds: 4)); // let the precache timeout lapse
+        await tester
+            .pump(const Duration(seconds: 4)); // let the precache timeout lapse
       });
     }
 
@@ -372,8 +404,11 @@ void main() {
         await tester.pumpWidget(MaterialApp(
             home: Scaffold(
                 body: CutscenePlayer(
-                    key: UniqueKey(), scene: _asset('awakening'), onFinished: () => finished++))));
-        await tester.pump(const Duration(seconds: 4)); // past the precache timeout
+                    key: UniqueKey(),
+                    scene: _asset('awakening'),
+                    onFinished: () => finished++))));
+        await tester
+            .pump(const Duration(seconds: 4)); // past the precache timeout
         await tester.pump(const Duration(milliseconds: 500));
         expect(finished, 0);
         expect(find.text('SKIP  ▸▸'), findsOneWidget);
@@ -389,17 +424,22 @@ void main() {
       }
     });
 
-    testWidgets('a missing cutscene asset does not block the game', (tester) async {
+    testWidgets('a missing cutscene asset does not block the game',
+        (tester) async {
       var finished = false;
       await tester.pumpWidget(MaterialApp(
-          home: CutscenePlayer(asset: 'assets/cutscenes/nope/nope.json', onFinished: () => finished = true)));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+          home: CutscenePlayer(
+              asset: 'assets/cutscenes/nope/nope.json',
+              onFinished: () => finished = true)));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump();
       await tester.pump();
       expect(finished, isTrue);
     });
 
-    testWidgets('ending_a videoBeat falls back to WebP panels when forced', (tester) async {
+    testWidgets('ending_a videoBeat falls back to WebP panels when forced',
+        (tester) async {
       tester.view.physicalSize = const Size(1280, 720);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -439,13 +479,15 @@ void main() {
   });
 
   group('story hooks', () {
-    testWidgets('BEGIN JOURNEY plays The Awakening and marks it seen', (tester) async {
+    testWidgets('BEGIN JOURNEY plays The Awakening and marks it seen',
+        (tester) async {
       tester.view.physicalSize = const Size(1280, 1400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(const MaterialApp(home: IntroScreen()));
       await tester.tap(find.text('BEGIN JOURNEY'));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(CutsceneScreen), findsOneWidget);
@@ -458,10 +500,12 @@ void main() {
         isTrue,
       );
       expect(Cutscenes.seen(Cutscenes.awakening), isFalse);
-      await tester.pump(const Duration(seconds: 4)); // precache / video teardown
+      await tester
+          .pump(const Duration(seconds: 4)); // precache / video teardown
     });
 
-    testWidgets('awakening videoBeat falls back to WebP panels when forced', (tester) async {
+    testWidgets('awakening videoBeat falls back to WebP panels when forced',
+        (tester) async {
       tester.view.physicalSize = const Size(1280, 1400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -486,19 +530,27 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
     });
 
-    test('seen flag round-trips through the save and "once" routes skip it', () async {
+    test('seen flag round-trips through the save and "once" routes skip it',
+        () async {
       expect(Cutscenes.seen(Cutscenes.coalition), isFalse);
       await Cutscenes.markSeen(Cutscenes.coalition);
       expect(SaveService.data.storyFlags['cutscene:coalition'], isTrue);
       final stored = SaveService.decode(SaveService.encode(SaveService.data))!;
       expect(stored.flag('cutscene:coalition'), isTrue);
-      expect(Cutscenes.route(id: Cutscenes.coalition, once: true, then: (_) => const SizedBox()),
+      expect(
+          Cutscenes.route(
+              id: Cutscenes.coalition,
+              once: true,
+              then: (_) => const SizedBox()),
           isA<MaterialPageRoute<void>>());
-      expect(Cutscenes.route(id: Cutscenes.coalition, then: (_) => const SizedBox()),
+      expect(
+          Cutscenes.route(
+              id: Cutscenes.coalition, then: (_) => const SizedBox()),
           isA<PageRouteBuilder<void>>());
     });
 
-    testWidgets('coalition journal replay keeps a pre-paused engine paused', (tester) async {
+    testWidgets('coalition journal replay keeps a pre-paused engine paused',
+        (tester) async {
       late BuildContext ctx;
       await tester.pumpWidget(MaterialApp(
         home: Builder(builder: (c) {
@@ -528,7 +580,9 @@ void main() {
       expect(game.resumes, 0);
     });
 
-    testWidgets('after_sentinel journal replay keeps a pre-paused engine paused', (tester) async {
+    testWidgets(
+        'after_sentinel journal replay keeps a pre-paused engine paused',
+        (tester) async {
       late BuildContext ctx;
       await tester.pumpWidget(MaterialApp(
         home: Builder(builder: (c) {
@@ -558,7 +612,8 @@ void main() {
       expect(game.resumes, 0);
     });
 
-    test('story journal titles are listed for the Memories tab STORY section', () async {
+    test('story journal titles are listed for the Memories tab STORY section',
+        () async {
       expect(StoryBeats.titles[Cutscenes.coalition], 'First Contact');
       expect(StoryBeats.titles[Cutscenes.afterSentinel], 'The Sentinel Falls');
       expect(StoryBeats.titles.keys.toList(), [

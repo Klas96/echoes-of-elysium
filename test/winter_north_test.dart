@@ -170,8 +170,14 @@ void main() {
         .cast<Map>()
         .where((o) => o['name'] == 'fragment')
         .toList();
-    expect(shards, hasLength(1));
-    final shard = shards.single;
+    expect(shards, hasLength(2));
+    final shard = shards.singleWhere((o) {
+      final props = {
+        for (final p in (o['properties'] as List? ?? []))
+          p['name'] as String: p['value'],
+      };
+      return props['memory'] != 6;
+    });
     final cx = ((shard['x'] as num) + (shard['width'] as num) / 2) / 32;
     final cy = ((shard['y'] as num) + (shard['height'] as num) / 2) / 32;
     final tx = cx.floor();
@@ -185,6 +191,25 @@ void main() {
     expect(
         'world7:fragment:${(shard['x'] as num).round()}_${(shard['y'] as num).round()}',
         'world7:fragment:490_474');
+
+    final ridge = shards.singleWhere((o) {
+      final props = {
+        for (final p in (o['properties'] as List? ?? []))
+          p['name'] as String: p['value'],
+      };
+      return props['memory'] == 6;
+    });
+    final rcx = ((ridge['x'] as num) + (ridge['width'] as num) / 2) / 32;
+    final rcy = ((ridge['y'] as num) + (ridge['height'] as num) / 2) / 32;
+    expect(rcx, closeTo(32.4, 0.05));
+    expect(rcy, closeTo(12.2, 0.05));
+    final rgid = data[rcy.floor() * w + rcx.floor()].toInt();
+    final rtile = tiles[rgid - firstGid]!;
+    expect(tileCollides(rtile), isFalse,
+        reason: 'ridge shard should sit on walkable snow');
+    expect(
+        'world7:fragment:${(ridge['x'] as num).round()}_${(ridge['y'] as num).round()}',
+        'world7:fragment:1028_381');
   });
 
   test('Whispering Woods pond water still blocks walking', () {

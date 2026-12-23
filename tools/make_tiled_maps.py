@@ -2762,6 +2762,8 @@ def map7():
     place(lv, "stash", P["hollow"][0] + 1.4, P["hollow"][1] + 0.8, glimmer=18)
     # Optional memory shard on the frozen pond: walking the ice is the way in.
     place(lv, "fragment", 15.6, 15.1)
+    # Extra shard on the north ridge. Own Frost Hollow memory, not the five-story queue.
+    place(lv, "fragment", 32.4, 12.2, memory=6)
     place(lv, "examine", P["meadow"][0] - 2.2, P["meadow"][1] + 0.4,
           id="winter_frost_plaque", title="FROST PLAQUE",
           text="The animals opened this hollow. Snow keeps what the woods remember.",
