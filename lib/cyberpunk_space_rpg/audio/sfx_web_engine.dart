@@ -59,13 +59,13 @@ class SfxWebEngine {
   bool get audible => scale > 0.001;
 
   void init() {
-    footstep = _preload('audio/sfx/footstep_grass.mp3');
-    damage = _preload('audio/sfx/damage_hit.mp3');
-    portal = _preload('audio/sfx/portal.mp3');
+    footstep = _preload('audio/sfx/footstep_grass.wav');
+    damage = _preload('audio/sfx/damage_hit.wav');
+    portal = _preload('audio/sfx/portal.wav');
     shootPool = List.generate(shootSlots, (_) => _preload('audio/sfx/shoot.wav'));
     shoot = shootPool.isEmpty ? null : shootPool.first;
     chime = _preload('audio/sfx/computer_beep.wav');
-    heal = _preload('audio/sfx/health_pickup.mp3');
+    heal = _preload('audio/sfx/health_pickup.wav');
     _shootIdx = 0;
     applyVolumes();
   }

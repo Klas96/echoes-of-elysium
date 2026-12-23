@@ -16,6 +16,14 @@ class RecordingSfxPort implements SfxAudioPort {
   }
 
   @override
+  Future<void> pause() async {
+    if (stopDelay > Duration.zero) {
+      await Future<void>.delayed(stopDelay);
+    }
+    calls.add('pause');
+  }
+
+  @override
   Future<void> resume() async {
     calls.add('resume');
     if (resumeThrows) throw StateError('resume failed');
