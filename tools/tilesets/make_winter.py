@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Assemble the Frost Hollow winter tileset as true 32×32 pixel art.
 
-Keeps the woods wang / collision footprints so map generation and walkability
-stay valid. Terrain is remapped to a snow / ice / packed-path palette taken
-from the AI winter tilesheet. Snow-pine and ice-rock stamps from the AI prop
-sheet replace the woods tree / rock cells after nearest-neighbour + hard
-post-pass. Also writes the enter-zone banner and the locked north-gate sprite.
+Keeps the woods wang footprints so map generation stays valid. Frozen lake /
+pond ice (water fills and grass-water shores) is walkable; forest walls, props,
+and map edges keep the woods collision. Terrain is remapped to a snow / ice /
+packed-path palette taken from the AI winter tilesheet. Snow-pine and ice-rock
+stamps from the AI prop sheet replace the woods tree / rock cells after
+nearest-neighbour + hard post-pass. Also writes the enter-zone banner and the
+locked north-gate sprite.
 
     python3 tools/tilesets/make_winter.py
 """
@@ -175,7 +177,6 @@ def winter_sheet_from_woods() -> Image.Image:
         (192, 2, 1): _crop_frac(props, 0.64, 0.38, 0.98, 0.64),   # log
         (194, 1, 1): _crop_frac(props, 0.02, 0.68, 0.32, 0.98),   # stump
         (196, 1, 1): _crop_frac(props, 0.34, 0.68, 0.62, 0.98),   # flowers
-        (204, 1, 1): _crop_frac(props, 0.62, 0.68, 0.82, 0.98),   # lantern
         (205, 1, 1): _crop_frac(props, 0.80, 0.68, 0.98, 0.98),   # signpost
     }
     sheet = Image.fromarray(np.dstack([rgb, a]), "RGBA")
@@ -187,6 +188,15 @@ def winter_sheet_from_woods() -> Image.Image:
         clear = Image.new("RGBA", stamp.size, (0, 0, 0, 0))
         sheet.paste(clear, (ox, oy))
         sheet.paste(stamp, (ox, oy), stamp)
+    # Forest lantern silhouette, snow-capped — not the AI crop (that stamp
+    # did not read as a lantern). Woods tile 204 stays the forest original.
+    lantern = Image.open(os.path.join(HERE, "winter_lantern.png")).convert("RGBA")
+    if lantern.size != (T, T):
+        raise SystemExit(f"winter_lantern.png must be {T}×{T}, got {lantern.size}")
+    ox, oy = (204 % COLS) * T, (204 // COLS) * T
+    clear = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+    sheet.paste(clear, (ox, oy))
+    sheet.paste(lantern, (ox, oy), lantern)
     return sheet
 
 
@@ -216,8 +226,29 @@ def rewrite_tsx(src_path: str, out_path: str) -> None:
     root.set("name", "winter")
     img = root.find("image")
     img.set("source", "winter.png")
+    thaw_frozen_water(root)
     ET.indent(tree, space=" ")
     tree.write(out_path, encoding="utf-8", xml_declaration=True)
+
+
+def thaw_frozen_water(root: ET.Element) -> None:
+    """Drop woods water collision so Frost Hollow ice can be walked on."""
+    for tile in root.findall("tile"):
+        props = {
+            p.get("name"): p.get("value")
+            for p in tile.findall("properties/property")
+        }
+        ground = props.get("ground")
+        blob = props.get("blob") or ""
+        if ground != "water" and "water" not in blob:
+            continue
+        properties = tile.find("properties")
+        if properties is not None:
+            for prop in list(properties):
+                if prop.get("name") == "collides":
+                    properties.remove(prop)
+        for group in list(tile.findall("objectgroup")):
+            tile.remove(group)
 
 
 def tsx_to_tsj(tsx_path: str, tsj_path: str) -> None:

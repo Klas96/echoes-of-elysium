@@ -410,7 +410,7 @@ class GameState {
         return job ??
             'Elias\'s junk stall (sell / trash salvage) · crane west · east road → City';
       case 7:
-        return job ?? 'Frost Hollow · frozen pond · south path → Woods';
+        return job ?? 'Frost Hollow · memory shard on the ice · south path → Woods';
     }
     return '';
   }

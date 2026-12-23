@@ -2669,7 +2669,8 @@ def map7():
     """Frost Hollow — winter biome north of the Whispering Woods.
 
     South edge walks back to the Woods north spur. Two rings around a frozen
-    pond and a pine hollow so the snowfield reads as a place, not a stub."""
+    pond and a pine hollow so the snowfield reads as a place, not a stub.
+    The pond ice is walkable (winter water tiles have no collision)."""
     ts = Tileset("winter")
     lv = Level(ts, 48, 36, seed=23)
     lv.rings_min = 1
@@ -2708,6 +2709,8 @@ def map7():
     disk_carve(water, 14.6, 14.2, 1.5)
     disk_carve(water, 17.6, 14.8, 1.3)
     water &= lv.floor
+    # Ice is walkable, but keep scatter off the pond so props stay on the shore.
+    lv.keepout |= water
     path = np.zeros_like(wall)
     for r in trails:
         carve_route(lv, route_pts(r), 1.1, path)
@@ -2757,6 +2760,8 @@ def map7():
     place(lv, "checkpoint", *P["spawn"], label="Frost Hollow")
     place(lv, "health", P["ridge"][0] - 1.2, P["ridge"][1] + 0.6)
     place(lv, "stash", P["hollow"][0] + 1.4, P["hollow"][1] + 0.8, glimmer=18)
+    # Optional memory shard on the frozen pond: walking the ice is the way in.
+    place(lv, "fragment", 15.6, 15.1)
     place(lv, "examine", P["meadow"][0] - 2.2, P["meadow"][1] + 0.4,
           id="winter_frost_plaque", title="FROST PLAQUE",
           text="The animals opened this hollow. Snow keeps what the woods remember.",
