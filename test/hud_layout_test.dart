@@ -106,6 +106,28 @@ Rect? rectOf(WidgetTester tester, String key) {
   return tester.getRect(f.first);
 }
 
+/// True when [p] lies inside a [size] rect whose corners are circular [radius].
+bool _insideRoundedRect(Offset p, Size size, double radius) {
+  if (p.dx < -0.5 || p.dy < -0.5 || p.dx > size.width + 0.5 || p.dy > size.height + 0.5) {
+    return false;
+  }
+  final r = radius;
+  Offset? center;
+  if (p.dx < r && p.dy < r) {
+    center = Offset(r, r);
+  } else if (p.dx > size.width - r && p.dy < r) {
+    center = Offset(size.width - r, r);
+  } else if (p.dx < r && p.dy > size.height - r) {
+    center = Offset(r, size.height - r);
+  } else if (p.dx > size.width - r && p.dy > size.height - r) {
+    center = Offset(size.width - r, size.height - r);
+  }
+  if (center == null) return true;
+  final dx = p.dx - center.dx;
+  final dy = p.dy - center.dy;
+  return dx * dx + dy * dy <= r * r + 0.5;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -150,8 +172,11 @@ void main() {
   }
 
   test('compact chips below 560 px wide', () {
-    // Tests default to Android (isTouch): phone HUD has 0 left + 12 right.
-    expect(HudLayout.topHudPadding(), const EdgeInsets.fromLTRB(0, 12, 12, 0));
+    // Tests default to Android (isTouch): phone HUD keeps the corner inset.
+    expect(
+      HudLayout.topHudPadding(),
+      const EdgeInsets.fromLTRB(HudLayout.phoneCornerInset, 12, 12, 0),
+    );
     expect(HudLayout.compactChips(412 - HudLayout.topHudPadding().horizontal), isTrue);
     expect(HudLayout.compactChips(915 - HudLayout.topHudPadding().horizontal), isFalse);
   });
@@ -276,16 +301,36 @@ void main() {
     }
   });
 
-  testWidgets('phone HUD pins health and chips to the left edge', (tester) async {
+  testWidgets('phone HUD keeps health and chips inside the rounded corner',
+      (tester) async {
     // Android is landscape-locked; 915x412 is the phone play size.
     for (final size in const [Size(915, 412), Size(412, 915), Size(360, 800)]) {
       await pumpHud(tester, size);
       final health = rectOf(tester, 'hud-health')!;
       final chips = rectOf(tester, 'hud-chips')!;
-      expect(health.left, closeTo(0, 0.5),
+      expect(health.left, closeTo(HudLayout.phoneCornerInset, 0.5),
           reason: 'health inset ${health.left} at $size');
-      expect(chips.left, closeTo(0, 0.5),
+      expect(chips.left, closeTo(HudLayout.phoneCornerInset, 0.5),
           reason: 'chips inset ${chips.left} at $size');
+    }
+  });
+
+  testWidgets(
+      'KAELA name stays fully visible inside a rounded-corner phone inset',
+      (tester) async {
+    const radius = 64.0;
+    for (final size in const [Size(915, 412), Size(412, 915), Size(360, 800)]) {
+      await pumpHud(tester, size);
+      final name = tester.getRect(find.textContaining('KAELA'));
+      expect(name.left, greaterThanOrEqualTo(HudLayout.phoneCornerInset - 0.5),
+          reason: 'KAELA left ${name.left} at $size');
+      expect(find.textContaining('KAELA'), findsOneWidget);
+      // Extra rounded-corner mask: every corner of the name box must sit
+      // inside a 64px display radius (flush x=0 clips the leading K).
+      for (final p in [name.topLeft, name.topRight, name.bottomLeft, name.bottomRight]) {
+        expect(_insideRoundedRect(p, size, radius), isTrue,
+            reason: 'KAELA point $p clipped by r=$radius at $size');
+      }
     }
   });
 
@@ -324,9 +369,11 @@ void main() {
     );
     final health = rectOf(tester, 'hud-health')!;
     final chips = rectOf(tester, 'hud-chips')!;
-    expect(health.left, closeTo(0, 0.5),
-        reason: 'bars should sit on the left edge above a mid-edge hole');
-    expect(chips.left, closeTo(0, 0.5));
+    expect(health.left, closeTo(HudLayout.phoneCornerInset, 0.5),
+        reason:
+            'bars should clear the rounded corner without taking the 48px hole');
+    expect(chips.left, closeTo(HudLayout.phoneCornerInset, 0.5));
+    expect(health.left, lessThan(cutout - 0.5));
     expect(health.top, greaterThanOrEqualTo(0));
   });
 
