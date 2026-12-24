@@ -13,6 +13,8 @@ import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/save_service.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/well_rested.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/ui/hud_layout.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/ui/mmo_feedback.dart';
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,11 +77,13 @@ Future<void> pumpHud(
   Size size, {
   bool talk = false,
   FakeViewPadding padding = FakeViewPadding.zero,
+  List<DisplayFeature> displayFeatures = const [],
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   tester.view.padding = padding;
   tester.view.viewPadding = padding;
+  tester.view.displayFeatures = displayFeatures;
   addTearDown(tester.view.reset);
   busyState(talk: talk);
   await tester.pumpWidget(const MaterialApp(
@@ -158,9 +162,14 @@ void main() {
     expect(HudLayout.topHudPadding(), const EdgeInsets.fromLTRB(12, 12, 12, 0));
   });
 
-  test('status cluster width beats the old 140px stub', () {
+  test('status bars stay compact; chip cluster stays wide', () {
+    // Tests default to Android (isTouch).
+    expect(HudLayout.statusBarWidth, 140);
     expect(HudLayout.statusClusterWidth(const Size(915, 412)), greaterThan(140));
     expect(HudLayout.statusClusterWidth(const Size(1440, 900)), lessThanOrEqualTo(280));
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    expect(HudLayout.statusBarWidth, 168);
   });
 
   test('ability bar pins to bottom on phone / narrow', () {
@@ -189,6 +198,33 @@ void main() {
     expect(HudLayout.dialogueMaxHeight(phone), lessThan(phone.height * 0.55));
     expect(HudLayout.dialogueBodyFont(phone), lessThan(HudLayout.dialogueBodyFont(desktop)));
     expect(HudLayout.dialogueOuter(phone).bottom, lessThan(HudLayout.dialogueOuter(desktop).bottom));
+  });
+
+  testWidgets('play HUD shows the main objective and keeps jobs off screen',
+      (tester) async {
+    const size = Size(412, 915);
+    await pumpHud(tester, size);
+    expect(find.byKey(const ValueKey('hud-objective')), findsOneWidget);
+    expect(find.byKey(const ValueKey('hud-jobs')), findsNothing);
+    expect(find.text('OBJECTIVE'), findsOneWidget);
+    expect(find.text('JOBS'), findsNothing);
+    expect(
+      find.text(
+          'Mira\'s stall (trade glimmer) · job board · west road → City, then follow the lantern road south'),
+      findsOneWidget,
+    );
+    expect(find.text('· Quiet the Nest'), findsNothing);
+    expect(find.textContaining('Woods · long spur south'), findsNothing);
+    expect(find.textContaining('Job:'), findsNothing);
+    expect(Quests.activeJobs, isNotEmpty);
+
+    Journal.show(tab: Journal.tabQuests);
+    await tester.pumpWidget(const MaterialApp(home: JournalOverlay()));
+    await tester.pump();
+    expect(find.text('JOBS'), findsOneWidget);
+    expect(find.textContaining('Quiet the Nest'), findsOneWidget);
+    expect(find.textContaining('Woods · long spur south'), findsOneWidget);
+    Journal.hide();
   });
 
   testWidgets('mission tracker folds and expands on tap', (tester) async {
@@ -269,6 +305,54 @@ void main() {
     expect(health.left, greaterThanOrEqualTo(cutout - 0.5));
   });
 
+  testWidgets(
+      'phone HUD ignores a mid-edge landscape cutout that misses the bars',
+      (tester) async {
+    const size = Size(915, 412);
+    const cutout = 48.0;
+    await pumpHud(
+      tester,
+      size,
+      padding: const FakeViewPadding(left: cutout),
+      displayFeatures: const [
+        DisplayFeature(
+          bounds: Rect.fromLTRB(0, 180, cutout, 250),
+          type: DisplayFeatureType.cutout,
+          state: DisplayFeatureState.unknown,
+        ),
+      ],
+    );
+    final health = rectOf(tester, 'hud-health')!;
+    final chips = rectOf(tester, 'hud-chips')!;
+    expect(health.left, closeTo(0, 0.5),
+        reason: 'bars should sit on the left edge above a mid-edge hole');
+    expect(chips.left, closeTo(0, 0.5));
+    expect(health.top, greaterThanOrEqualTo(0));
+  });
+
+  testWidgets('phone HUD still insets when a left cutout overlaps the bars',
+      (tester) async {
+    const size = Size(915, 412);
+    const cutout = 48.0;
+    await pumpHud(
+      tester,
+      size,
+      padding: const FakeViewPadding(left: cutout),
+      displayFeatures: const [
+        DisplayFeature(
+          bounds: Rect.fromLTRB(0, 0, cutout, 72),
+          type: DisplayFeatureType.cutout,
+          state: DisplayFeatureState.unknown,
+        ),
+      ],
+    );
+    final health = rectOf(tester, 'hud-health')!;
+    final chips = rectOf(tester, 'hud-chips')!;
+    expect(health.left, closeTo(cutout, 0.5));
+    expect(chips.left, closeTo(cutout, 0.5));
+    expect(health.left, greaterThanOrEqualTo(cutout - 0.5));
+  });
+
   testWidgets('desktop HUD keeps the 12px left margin', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     try {
@@ -280,28 +364,42 @@ void main() {
     }
   });
 
-  testWidgets('HP/XP tracks match the chip button row width', (tester) async {
-    for (final size in const [Size(412, 915), Size(915, 412)]) {
+  testWidgets('HP/XP tracks stay shorter than the chip row and flush left',
+      (tester) async {
+    for (final size in const [Size(412, 915), Size(360, 800), Size(915, 412)]) {
       await pumpHud(tester, size);
       CustomPlayer.healthNotifier.value = CustomPlayer.maxHealth;
       SaveService.data.xp = 25;
       Progression.revision.value++;
       await tester.pump();
 
-      final cluster = tester.getRect(find.byKey(const ValueKey('hud-bar-cluster')));
       final chips = tester.getRect(find.byKey(const ValueKey('hud-chips')));
       final health = find.byKey(const ValueKey('hud-health'));
       final fills = find.descendant(of: health, matching: find.byType(ColoredBox));
       expect(fills, findsWidgets);
       final hpFill = tester.getRect(find.byWidget(fills.evaluate().first.widget));
-      // Bars + chip slot share the cluster; they must not stretch into MENU.
-      expect(cluster.width, closeTo(chips.width, 1.0), reason: 'cluster vs chips at $size');
-      expect(hpFill.width, greaterThan(140),
-          reason: 'bars should stretch past the old 140px stub at $size');
-      expect(hpFill.width, closeTo(chips.width - 2, 2.0),
-          reason: 'fill vs chips at $size');
+      final xpFill = tester.getRect(find.byWidget(fills.evaluate().last.widget));
+      final tracks = find.descendant(of: health, matching: find.byType(Container));
+      final barTracks = <Rect>[];
+      for (final el in tracks.evaluate()) {
+        final r = tester.getRect(find.byWidget(el.widget).first);
+        if ((r.height - HudLayout.statusBarHeight).abs() < 1.5) {
+          barTracks.add(r);
+        }
+      }
+      expect(barTracks.length, 2, reason: 'HP and XP tracks at $size');
+      for (final track in barTracks) {
+        expect(track.width, closeTo(HudLayout.statusBarWidth, 0.5),
+            reason: 'bar width ${track.width} at $size');
+        expect(track.width, lessThan(chips.width - 8),
+            reason: 'bars should be shorter than chips at $size');
+        expect(track.left, closeTo(chips.left, 0.5),
+            reason: 'bars should share the chip left edge at $size');
+      }
+      expect(hpFill.width, greaterThan(8), reason: 'HP fill readable at $size');
+      expect(xpFill.width, greaterThan(8), reason: 'XP fill readable at $size');
       expect(hpFill.left, closeTo(chips.left, 1.0),
-          reason: 'bars should share the chip left edge at $size');
+          reason: 'HP fill should stay flush left at $size');
     }
   });
 }

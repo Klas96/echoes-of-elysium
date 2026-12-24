@@ -63,21 +63,13 @@
  </tile>
  <tile id="12">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="ground" value="water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="13" probability="0.15">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="ground" value="water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="14">
   <properties>
@@ -339,425 +331,233 @@
  </tile>
  <tile id="65">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="16" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="66">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="16" width="32" height="16" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="67">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="16" y="0" width="16" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="68">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="16" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="69">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="16" width="32" height="16" rotation="0" />
-   <object id="2" type="collision" x="0" y="0" width="16" height="16" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="70">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="71">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="16" width="32" height="16" rotation="0" />
-   <object id="2" type="collision" x="16" y="0" width="16" height="16" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="72">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="16" rotation="0" />
-   <object id="2" type="collision" x="0" y="16" width="16" height="16" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="73">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="74">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="16" rotation="0" />
-   <object id="2" type="collision" x="16" y="16" width="16" height="16" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="75">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="16" width="32" height="16" rotation="0" />
-   <object id="2" type="collision" x="0" y="0" width="16" height="16" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="76">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="77">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="16" width="32" height="16" rotation="0" />
-   <object id="2" type="collision" x="16" y="0" width="16" height="16" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="78">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="16" rotation="0" />
-   <object id="2" type="collision" x="0" y="16" width="16" height="16" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="79">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="80">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="81">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="82">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="16" rotation="0" />
-   <object id="2" type="collision" x="16" y="16" width="16" height="16" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="83">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="84">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="85">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="86">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="87">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="88">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="89">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="90">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="91">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="92">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="93">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="94">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="95">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="96">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="97">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="98">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="99">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="100">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="101">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="102">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="103">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="104">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="105">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="106">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="107">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="108">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="109">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="110">
   <properties>
-   <property name="collides" type="bool" value="true" />
    <property name="blob" value="grass-water" />
   </properties>
-  <objectgroup draworder="index" id="2">
-   <object id="1" type="collision" x="0" y="0" width="32" height="32" rotation="0" />
-  </objectgroup>
  </tile>
  <tile id="112">
   <properties>

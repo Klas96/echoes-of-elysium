@@ -6,7 +6,6 @@ import '../creatures/interaction.dart';
 import '../creatures/region_gates.dart';
 import 'adventure.dart';
 import 'memories.dart';
-import 'quests.dart';
 import 'save_service.dart';
 
 /// Level state and the HUD objective line.
@@ -333,13 +332,10 @@ class GameState {
   static void refreshObjective() => _refresh();
 
   static String _text() {
-    // Optional town jobs: soft hint when story is not mid-critical beat.
-    final job = Quests.objectiveHint;
     switch (_level) {
       case 1:
         if (portalUnlocked.value || _step >= _l1Portal) {
-          return job ??
-              'Mission: take the south-east meadow road off the map to the City (Lantern Town lies east of its plaza)';
+          return 'Mission: take the south-east meadow road off the map to the City (Lantern Town lies east of its plaza)';
         }
         if (_step >= _l1Fragments || Gates.goalSet('woods')) {
           // Friends first: while a closed gate still waits for its creature.
@@ -351,7 +347,6 @@ class GameState {
           }
           return '${Gates.tracker('woods')} · the fallen boulder on the south road';
         }
-        if (job != null && _step >= _l1Asha) return job;
         return _step >= _l1Asha
             ? 'Next: find Asha at her camp south of the standing stones — she knows the woods'
             : 'Mission: talk to Gaia by your skiff wreck (cyan hologram nearby)';
@@ -363,8 +358,7 @@ class GameState {
                   Adventure.hasClue('archivist_seal'))) {
             return 'Open the Archive (optional) — then south to the Ruins';
           }
-          return job ??
-              'South road → Ruins · east → Lantern Town · SW west → Canal Works';
+          return 'South road → Ruins · east → Lantern Town · SW west → Canal Works';
         }
         if (_step >= _l2Quiet || SaveService.data.flag('sentinelDefeated')) {
           return 'Speak with the Archivist — then the road south opens';
@@ -405,12 +399,11 @@ class GameState {
             ? 'Speak with Gaia · memories ${Memories.progressLabel}'
             : 'Core ahead · memories ${Memories.progressLabel}';
       case 5:
-        return job ?? 'Mira\'s stall (trade glimmer) · job board · west road → City';
+        return 'Mira\'s stall (trade glimmer) · job board · west road → City';
       case 6:
-        return job ??
-            'Elias\'s junk stall (sell / trash salvage) · crane west · east road → City';
+        return 'Elias\'s junk stall (sell / trash salvage) · crane west · east road → City';
       case 7:
-        return job ?? 'Frost Hollow · frozen pond · south path → Woods';
+        return 'Frost Hollow · ice shard, ridge shard · south path → Woods';
     }
     return '';
   }

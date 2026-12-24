@@ -20,6 +20,7 @@ import '../creatures/interaction.dart';
 import '../game/click_pathfinder.dart';
 import '../game/debug_path_line.dart';
 import '../game/game_debug.dart';
+import '../game/hold_to_walk.dart';
 import '../game/progression.dart';
 import '../game/well_rested.dart';
 import '../interiors/room_services.dart';
@@ -990,6 +991,7 @@ class CustomPlayer extends SimplePlayer with BlockMovementCollision, InstantFaci
 
   /// Hard stop — clears stick flags and Bonfire velocity (menus / lost keys).
   void haltMovement() {
+    HoldToWalk.cancel();
     _clearClickOrders(keepAttack: false);
     _touchStick = false;
     _keyboardStick = false;
@@ -1047,6 +1049,19 @@ class CustomPlayer extends SimplePlayer with BlockMovementCollision, InstantFaci
         }
       }
       return;
+    }
+
+    // Hold lifted after a follow: stop, unless a tap-attack / tap-use is still
+    // the active order (finger never left that target).
+    if (HoldToWalk.consumeFollowRelease()) {
+      if (_attackTarget == null && _useTarget == null) {
+        _finishClickMove();
+        return;
+      }
+    }
+
+    if (HoldToWalk.isFollowing) {
+      _applyHoldWalk();
     }
 
     // Path agent is the feet hitbox, not the sprite center — A* clearance
@@ -1126,6 +1141,43 @@ class CustomPlayer extends SimplePlayer with BlockMovementCollision, InstantFaci
 
   /// World-space center of the feet collision box (pathfinding agent).
   Vector2 get _feetCenter => rectCollision.centerVector2;
+
+  /// While a finger is held, keep the walk goal on that finger's world point.
+  /// Camera follow moves the world under a still finger, so this retargets
+  /// every tick — not only on pointer-move events.
+  void _applyHoldWalk() {
+    if (!hasGameRef || isRespawning) return;
+    final gpos = HoldToWalk.global;
+    if (gpos == null) return;
+    final world = gameRef.screenToWorld(Vector2(gpos.dx, gpos.dy));
+    final origin = _feetCenter;
+    if (origin.distanceTo(world) <= HoldToWalk.deadZone) {
+      if (_attackTarget == null && _useTarget == null) {
+        _finishClickMove();
+      }
+      return;
+    }
+    // Tap-attack / tap-use stays until the finger drags off the target.
+    if ((_attackTarget != null || _useTarget != null) &&
+        !HoldToWalk.draggedBeyondSlop) {
+      return;
+    }
+    if (_attackTarget != null || _useTarget != null) {
+      _clearClickOrders(keepAttack: false);
+    }
+    _useTarget = null;
+    _attackTarget = null;
+    final goal = _moveGoal;
+    if (goal != null &&
+        _isPathing &&
+        _pathRepathT > 0 &&
+        goal.distanceTo(world) <= 24) {
+      return;
+    }
+    _pathRepathT = 0.12;
+    _steerFallback = false;
+    _pathTo(world);
+  }
 
   /// Handle a world-space click from the map pointer (may run in the same
   /// browser gesture turn — preferred for shoot SFX unlock).

@@ -300,6 +300,7 @@ class Quests {
           if (status(q.id) == QuestStatus.accepted || status(q.id) == QuestStatus.done) q,
       ];
 
+  /// First active job line (tests / board). HUD jobs use [instructionFor] per job.
   static String? get objectiveHint {
     for (final q in catalog) {
       final s = status(q.id);
@@ -316,6 +317,24 @@ class Quests {
       }
     }
     return null;
+  }
+
+  /// Side-job instruction for the HUD JOBS panel (never the main objective).
+  static String instructionFor(QuestDef q) {
+    final s = status(q.id);
+    if (s == QuestStatus.done) {
+      if (q.requiresItem != null && !Bonds.hasItem(q.requiresItem!)) {
+        return 'Bring the moonflower bloom to ${q.giverLabel}.';
+      }
+      return q.returnToLabel;
+    }
+    if (q.id == 'friendship_ring') {
+      return '${q.hint}  ${Bonds.befriendedCount}/${Bonds.total}';
+    }
+    if (q.killTarget > 0) {
+      return '${q.hint}  ${kills(q.id)}/${q.killTarget}';
+    }
+    return q.hint;
   }
 
   static bool accept(String id) {

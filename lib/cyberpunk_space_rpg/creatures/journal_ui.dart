@@ -7,11 +7,13 @@ import '../game/adventure.dart';
 import '../ui/app_version_label.dart';
 import '../ui/dialog_chrome.dart';
 import '../ui/hud_layout.dart';
+import '../game/game_state.dart';
 import '../game/memories.dart';
 import '../game/quests.dart';
 import '../game/save_service.dart';
 import '../game/story_beats.dart';
 import '../game/well_rested.dart';
+import '../ui/area_map_view.dart';
 import '../ui/cutscenes.dart';
 import '../ui/equipment_ui.dart';
 import '../ui/shop_ui.dart';
@@ -25,7 +27,7 @@ bool get _isTouch => defaultTargetPlatform == TargetPlatform.android || defaultT
 const _teal = Color(0xFF00FFCC);
 const _ink = Color(0xFF06060F);
 
-/// In-game Menu tablet (creatures, quests, items, memories, system).
+/// In-game Menu tablet (creatures, quests, map, items, memories, system).
 /// Game screens hook [onOpenChanged] to pause and resume the engine.
 class Journal {
   static const tabCreatures = 0;
@@ -33,6 +35,8 @@ class Journal {
   static const tabItems = 2;
   static const tabMemories = 3;
   static const tabSystem = 4;
+  static const tabMap = 5;
+  static const tabLast = tabMap;
 
   static final open = ValueNotifier<bool>(false);
   /// Bumped when [show] changes tab while already open.
@@ -543,7 +547,7 @@ class _JournalPanel extends StatefulWidget {
 
 class _JournalPanelState extends State<_JournalPanel> {
   late String _sel = Journal.focus ?? Bonds.active ?? creatureOrder.first;
-  late int _tab = (Journal.focusTab ?? Journal.activeTab).clamp(0, Journal.tabSystem);
+  late int _tab = (Journal.focusTab ?? Journal.activeTab).clamp(0, Journal.tabLast);
 
   @override
   void initState() {
@@ -562,7 +566,7 @@ class _JournalPanelState extends State<_JournalPanel> {
     final t = Journal.focusTab;
     if (t == null || !mounted) return;
     setState(() {
-      _tab = t.clamp(0, Journal.tabSystem);
+      _tab = t.clamp(0, Journal.tabLast);
       Journal.activeTab = _tab;
     });
   }
@@ -593,6 +597,7 @@ class _JournalPanelState extends State<_JournalPanel> {
                   return _TabletShell(
                     child: switch (_tab) {
                       Journal.tabQuests => _questsBody(wide: wide),
+                      Journal.tabMap => _mapBody(wide: wide),
                       Journal.tabItems => _itemsBody(wide: wide),
                       Journal.tabMemories => _memoriesBody(wide: wide),
                       Journal.tabSystem => _systemBody(wide: wide),
@@ -606,6 +611,13 @@ class _JournalPanelState extends State<_JournalPanel> {
         ),
       ),
     );
+  }
+
+  Widget _mapBody({required bool wide}) {
+    return Column(children: [
+      _header(close: true),
+      const Expanded(child: AreaMapView()),
+    ]);
   }
 
   Widget _itemsBody({required bool wide}) {
@@ -756,6 +768,7 @@ class _JournalPanelState extends State<_JournalPanel> {
     return Wrap(spacing: 6, runSpacing: 4, children: [
       chip('CREATURES', Journal.tabCreatures),
       chip('QUESTS', Journal.tabQuests),
+      chip('MAP', Journal.tabMap),
       chip('ITEMS', Journal.tabItems),
       chip('MEMORIES', Journal.tabMemories),
       chip('SYSTEM', Journal.tabSystem),
@@ -802,35 +815,58 @@ class _JournalPanelState extends State<_JournalPanel> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _header(close: close),
       Expanded(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.only(top: 8, bottom: 8, right: 8),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('JOBS',
-                style: TextStyle(color: _inkDark, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 2)),
-            const SizedBox(height: 6),
-            if (Quests.activeJobs.isEmpty && Quests.turnedInCount == 0)
-              const Text(
-                'People post errands on Mira\'s board — turn them in with whoever asked. Spend glimmer at her stall for gear.',
-                style: TextStyle(color: _inkSoft, fontSize: 12, height: 1.55),
-              )
-            else ...[
-              for (final q in Quests.catalog)
-                if (Quests.status(q.id) != QuestStatus.available &&
-                    Quests.status(q.id) != QuestStatus.locked)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      '· ${q.title} — ${switch (Quests.status(q.id)) {
-                        QuestStatus.accepted => q.acceptedJournalLabel,
-                        QuestStatus.done => q.returnToLabel.toLowerCase(),
-                        QuestStatus.turnedIn => 'done',
-                        _ => '',
-                      }}',
-                      style: const TextStyle(color: _inkSoft, fontSize: 12, height: 1.4),
-                    ),
+        child: AnimatedBuilder(
+          animation: Listenable.merge([GameState.objective, Quests.revision]),
+          builder: (_, __) {
+            final mission = GameState.objective.value;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.only(top: 8, bottom: 8, right: 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('MISSION',
+                    style: TextStyle(color: _inkDark, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 2)),
+                const SizedBox(height: 6),
+                if (mission.isNotEmpty)
+                  Text(
+                    mission,
+                    style: const TextStyle(color: _inkSoft, fontSize: 12, height: 1.55),
                   ),
-            ],
-          ]),
+                const SizedBox(height: 14),
+                const Text('JOBS',
+                    style: TextStyle(color: _inkDark, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 2)),
+                const SizedBox(height: 6),
+                if (Quests.activeJobs.isEmpty && Quests.turnedInCount == 0)
+                  const Text(
+                    'People post errands on Mira\'s board — turn them in with whoever asked. Spend glimmer at her stall for gear.',
+                    style: TextStyle(color: _inkSoft, fontSize: 12, height: 1.55),
+                  )
+                else ...[
+                  for (final q in Quests.catalog)
+                    if (Quests.status(q.id) != QuestStatus.available &&
+                        Quests.status(q.id) != QuestStatus.locked)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(
+                            '· ${q.title} — ${switch (Quests.status(q.id)) {
+                              QuestStatus.accepted => q.acceptedJournalLabel,
+                              QuestStatus.done => q.returnToLabel.toLowerCase(),
+                              QuestStatus.turnedIn => 'done',
+                              _ => '',
+                            }}',
+                            style: const TextStyle(color: _inkSoft, fontSize: 12, height: 1.4),
+                          ),
+                          if (Quests.status(q.id) == QuestStatus.accepted ||
+                              Quests.status(q.id) == QuestStatus.done)
+                            Text(
+                              Quests.instructionFor(q),
+                              style: const TextStyle(color: _inkSoft, fontSize: 11, height: 1.35),
+                            ),
+                        ]),
+                      ),
+                ],
+              ]),
+            );
+          },
         ),
       ),
     ]);
@@ -844,6 +880,7 @@ class _JournalPanelState extends State<_JournalPanel> {
           animation: Memories.foundNotifier,
           builder: (_, __) {
             final found = Memories.found;
+            final frostFound = Memories.has(Memories.frostMemory);
             final storySeen = [
               for (final id in StoryBeats.titles.keys)
                 if (Cutscenes.seen(id)) id,
@@ -855,13 +892,13 @@ class _JournalPanelState extends State<_JournalPanel> {
                     style: const TextStyle(
                         color: _inkDark, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 2)),
                 const SizedBox(height: 10),
-                if (found == 0)
+                if (found == 0 && !frostFound)
                   const Text(
                     'No memories yet. Seek glowing fragments across Elysium.',
                     style: TextStyle(color: _inkSoft, fontSize: 12, height: 1.55),
                   )
                 else
-                  for (var i = 1; i <= Memories.total; i++)
+                  for (var i = 1; i <= Memories.journalTotal; i++)
                     _JournalMemoryRow(
                       index: i,
                       unlocked: Memories.has(i),
@@ -958,7 +995,7 @@ class _QuestsHint extends StatelessWidget {
             style: TextStyle(color: _inkDark, fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 2)),
         SizedBox(height: 8),
         Text(
-          'Accept jobs at Lantern Town\'s board. Turn them in there when ready. Salvage and key items live under Items (I).',
+          'MISSION is the story road. JOBS are errands from Mira\'s board and people on the way — turn those in with whoever asked. Salvage and key items live under Items (I).',
           style: TextStyle(color: _inkSoft, fontSize: 12, height: 1.55),
         ),
       ]),
@@ -998,7 +1035,7 @@ class _SystemHint extends StatelessWidget {
             style: TextStyle(color: _inkDark, fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 2)),
         SizedBox(height: 8),
         Text(
-          'This tablet is your Menu. Esc / J closes it. Items (I) holds salvage and key items. Title Screen saves and leaves the run.',
+          'This tablet is your Menu. Esc / J closes it. MAP shows where you are and the mission pins for this area. Items (I) holds salvage and key items. Title Screen saves and leaves the run.',
           style: TextStyle(color: _inkSoft, fontSize: 12, height: 1.55),
         ),
       ]),
@@ -1014,7 +1051,7 @@ class _JournalMemoryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final roman = ['I', 'II', 'III', 'IV', 'V'][index - 1];
+    final roman = ['I', 'II', 'III', 'IV', 'V', 'VI'][index - 1];
     return _JournalReplayRow(
       leading: roman,
       title: unlocked ? Memories.titleFor(index) : '??????',

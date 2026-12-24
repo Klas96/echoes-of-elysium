@@ -246,8 +246,8 @@ void main() {
       expect(fx[4].duration, 2);
     });
 
-    test('all five memory flashbacks parse', () {
-      for (var n = 1; n <= 5; n++) {
+    test('all memory flashbacks parse', () {
+      for (var n = 1; n <= 6; n++) {
         final s = _asset('memory$n');
         expect(s.id, 'memory$n');
         expect(s.panels, hasLength(n == 5 ? 4 : 3), reason: 'memory$n');
