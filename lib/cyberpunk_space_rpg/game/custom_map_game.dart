@@ -63,6 +63,7 @@ import 'debug_walk_grid.dart';
 import 'game_debug.dart';
 import 'game_input.dart';
 import 'game_state.dart';
+import 'hold_to_walk.dart';
 import '../creatures/obstacle_masks.dart';
 import 'pause.dart';
 import 'progression.dart';
@@ -1257,7 +1258,7 @@ class IntroScreen extends StatelessWidget {
                 ),
                 SizedBox(height: compact ? 12 : 20),
                 Text(_isTouch
-                        ? 'Tap to move · tap foe to shoot · WASD optional'
+                        ? 'Hold to walk · tap foe to shoot · WASD optional'
                         : kDebugMode
                             ? 'Click pathfind · click foe / T shoot · WASD · Esc · J · I · ` · F2 jump · ⇧click tile'
                             : 'Click pathfind · click foe / T to shoot · WASD · Esc Menu · J · I',
@@ -2095,14 +2096,34 @@ Widget _mapPointer({bool checkDialogue = false}) {
         } else {
           CustomPlayer.pendingClick.value = world;
         }
+        // Touch/stylus: keep walking toward the finger while it stays down.
+        // Mouse stays click-once so desktop click-to-move is unchanged.
+        if (HoldToWalk.isHoldKind(e.kind) && !HoldToWalk.isDown) {
+          HoldToWalk.begin(
+            pointer: e.pointer,
+            global: e.position,
+            local: e.localPosition,
+          );
+        }
       },
       onPointerMove: (e) {
+        HoldToWalk.move(
+          pointer: e.pointer,
+          global: e.position,
+          local: e.localPosition,
+        );
         final ed = DebugMaskEditor.instance;
         if (ed == null || !ed.isDragging) return;
         ed.onScreenPanUpdate(_pointerToViewport(e.position));
       },
-      onPointerUp: (_) => DebugMaskEditor.instance?.onScreenPanEnd(),
-      onPointerCancel: (_) => DebugMaskEditor.instance?.onScreenPanEnd(),
+      onPointerUp: (e) {
+        HoldToWalk.end(e.pointer);
+        DebugMaskEditor.instance?.onScreenPanEnd();
+      },
+      onPointerCancel: (e) {
+        HoldToWalk.end(e.pointer);
+        DebugMaskEditor.instance?.onScreenPanEnd();
+      },
       child: const SizedBox.expand(),
     ),
   );

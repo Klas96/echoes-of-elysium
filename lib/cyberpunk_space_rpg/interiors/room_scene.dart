@@ -20,6 +20,7 @@ import '../creatures/journal_ui.dart';
 import '../creatures/region_gates.dart' show woodsPondFragment;
 import '../game/adventure.dart';
 import '../game/game_input.dart';
+import '../game/hold_to_walk.dart';
 import '../game/keyboard_guard.dart';
 import '../game/save_service.dart';
 import '../ui/hud_layout.dart';
@@ -100,6 +101,14 @@ class Interiors {
     }
     // Empty floor / furniture: path around solids to the click.
     player.walkTo(world);
+  }
+
+  /// Room-local pointer → world (same conversion as [handleRoomClick]).
+  static Vector2 worldFromScreen(BonfireGameInterface game, Vector2 screen) {
+    final cam = game.camera.viewfinder.position;
+    final center = game.size / 2;
+    final zoom = game.camera.viewfinder.zoom;
+    return cam + (screen - center) / zoom;
   }
 
   static void _reclaimRoomKeys() {
@@ -369,7 +378,23 @@ class _RoomScreenState extends State<RoomScreen> {
                 if (g == null) return;
                 Interiors.handleRoomClick(
                     g, Vector2(e.localPosition.dx, e.localPosition.dy));
+                if (HoldToWalk.isHoldKind(e.kind) && !HoldToWalk.isDown) {
+                  HoldToWalk.begin(
+                    pointer: e.pointer,
+                    global: e.position,
+                    local: e.localPosition,
+                  );
+                }
               },
+              onPointerMove: (e) {
+                HoldToWalk.move(
+                  pointer: e.pointer,
+                  global: e.position,
+                  local: e.localPosition,
+                );
+              },
+              onPointerUp: (e) => HoldToWalk.end(e.pointer),
+              onPointerCancel: (e) => HoldToWalk.end(e.pointer),
               child: BonfireWidget(
               focusNode: Interiors.roomFocus,
               autofocus: true,
@@ -581,6 +606,8 @@ class RoomPlayer extends SimplePlayer with BlockMovementCollision, InstantFacing
   final List<Vector2> _waypoints = [];
   int _wpIndex = 0;
   VoidCallback? _onArrive;
+  double _holdRepathT = 0;
+  Vector2? _holdGoal;
   double _voidStuckT = 0;
   static const double _voidUnstuckAfter = 0.12;
 
@@ -651,6 +678,36 @@ class RoomPlayer extends SimplePlayer with BlockMovementCollision, InstantFacing
       _finishWalk();
       return;
     }
+  }
+
+  /// Keep the indoor walk aimed at the held finger (camera follow included).
+  void _applyHoldWalk() {
+    if (!hasGameRef) return;
+    final loc = HoldToWalk.local;
+    if (loc == null) return;
+    final world = Interiors.worldFromScreen(
+      gameRef,
+      Vector2(loc.dx, loc.dy),
+    );
+    if (position.distanceTo(world) <= HoldToWalk.deadZone) {
+      if (_onArrive == null) {
+        _clearWalk();
+        stopMove(forceIdle: true);
+      }
+      return;
+    }
+    // Tap-to-talk stays until the finger drags off the NPC / spot.
+    if (_onArrive != null && !HoldToWalk.draggedBeyondSlop) return;
+    final goal = _holdGoal;
+    if (goal != null &&
+        _waypoints.isNotEmpty &&
+        _holdRepathT > 0 &&
+        goal.distanceTo(world) <= 24) {
+      return;
+    }
+    _holdRepathT = 0.12;
+    _holdGoal = world.clone();
+    walkTo(world);
   }
 
   void _clearWalk({bool runArrive = false}) {
@@ -760,6 +817,7 @@ class RoomPlayer extends SimplePlayer with BlockMovementCollision, InstantFacing
 
   /// Hard stop for focus loss / menus (mirrors overworld [CustomPlayer.haltMovement]).
   void haltMovement() {
+    HoldToWalk.cancel();
     _clearWalk();
     onJoystickChangeDirectional(JoystickDirectionalEvent(
       directional: JoystickMoveDirectional.IDLE,
@@ -799,10 +857,23 @@ class RoomPlayer extends SimplePlayer with BlockMovementCollision, InstantFacing
   @override
   void update(double dt) {
     speed = baseSpeed * Meals.speedMultiplier;
-    if (!RoomPanel.isOpen && !Journal.open.value) {
+    _holdRepathT = max(0, _holdRepathT - dt);
+    if (RoomPanel.isOpen || Journal.open.value) {
+      HoldToWalk.cancel();
+    } else {
       if (hasGameRef && gameRef.paused) gameRef.resumeEngine();
       final held = syncMovementFromKeyboard();
-      if (!held && _waypoints.isNotEmpty) _followWalk();
+      if (!held) {
+        if (HoldToWalk.consumeFollowRelease()) {
+          if (_onArrive == null) {
+            _clearWalk();
+            stopMove(forceIdle: true);
+          }
+        } else if (HoldToWalk.isFollowing) {
+          _applyHoldWalk();
+        }
+        if (_waypoints.isNotEmpty) _followWalk();
+      }
     }
     super.update(dt);
     _clampToRoomBounds();
