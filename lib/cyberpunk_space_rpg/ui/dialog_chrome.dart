@@ -98,7 +98,7 @@ class DialogChrome {
     );
   }
 
-  /// HUD objective / jobs plate — hard-pixel neon, square corners.
+  /// HUD objective plate — hard-pixel neon, square corners.
   static Widget hudTrackerShell({
     required Color accent,
     required Widget child,

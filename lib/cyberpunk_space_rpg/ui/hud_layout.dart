@@ -11,8 +11,8 @@ import 'package:flutter/widgets.dart';
 class HudLayout {
   HudLayout._();
 
-  /// Top-right objective and jobs plates folded to compact chips.
-  /// Session-only; tap either header to toggle.
+  /// Top-right objective plate folded to a compact chip.
+  /// Session-only; tap the OBJECTIVE header to toggle.
   static final trackerCollapsed = ValueNotifier<bool>(false);
 
   /// Phones/tablets — keep existing zoom and HUD density.
@@ -115,14 +115,8 @@ class HudLayout {
       narrow(screen) ? promptBottom(screen) + 160 : promptBottom(screen) + 72;
 
   /// Max width of the quest tracker (top right) next to the health block.
-  /// Landscape can sit OBJECTIVE and JOBS side by side, so the plate may grow.
-  static double trackerMaxWidth(double width) {
-    if (width >= 600) return min(320, max(180, (width - 24) * 0.38));
-    return min(220, max(140, (width - 24) * 0.48));
-  }
-
-  /// Max tracked jobs listed before collapsing into "+N more".
-  static int trackerJobs(Size screen) => screen.height < 500 ? 1 : 2;
+  static double trackerMaxWidth(double width) =>
+      min(220, max(140, (width - 24) * 0.48));
 
   /// NPC / room talk cards — phones (and short landscape) need a denser plate.
   static bool dialogueCompact(Size screen) =>

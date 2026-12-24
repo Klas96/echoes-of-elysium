@@ -195,27 +195,31 @@ void main() {
     expect(HudLayout.dialogueOuter(phone).bottom, lessThan(HudLayout.dialogueOuter(desktop).bottom));
   });
 
-  testWidgets('main objective and side jobs sit on separate HUD plates',
+  testWidgets('play HUD shows the main objective and keeps jobs off screen',
       (tester) async {
     const size = Size(412, 915);
     await pumpHud(tester, size);
     expect(find.byKey(const ValueKey('hud-objective')), findsOneWidget);
-    expect(find.byKey(const ValueKey('hud-jobs')), findsOneWidget);
+    expect(find.byKey(const ValueKey('hud-jobs')), findsNothing);
     expect(find.text('OBJECTIVE'), findsOneWidget);
-    expect(find.text('JOBS'), findsOneWidget);
+    expect(find.text('JOBS'), findsNothing);
     expect(
       find.text(
           'Mira\'s stall (trade glimmer) · job board · west road → City, then follow the lantern road south'),
       findsOneWidget,
     );
-    expect(find.text('· Quiet the Nest'), findsOneWidget);
-    expect(find.textContaining('Woods · long spur south'), findsOneWidget);
+    expect(find.text('· Quiet the Nest'), findsNothing);
+    expect(find.textContaining('Woods · long spur south'), findsNothing);
     expect(find.textContaining('Job:'), findsNothing);
+    expect(Quests.activeJobs, isNotEmpty);
 
-    final objective = tester.getRect(find.byKey(const ValueKey('hud-objective')));
-    final jobs = tester.getRect(find.byKey(const ValueKey('hud-jobs')));
-    expect(objective.overlaps(jobs), isFalse);
-    expect(jobs.top, greaterThanOrEqualTo(objective.bottom));
+    Journal.show(tab: Journal.tabQuests);
+    await tester.pumpWidget(const MaterialApp(home: JournalOverlay()));
+    await tester.pump();
+    expect(find.text('JOBS'), findsOneWidget);
+    expect(find.textContaining('Quiet the Nest'), findsOneWidget);
+    expect(find.textContaining('Woods · long spur south'), findsOneWidget);
+    Journal.hide();
   });
 
   testWidgets('mission tracker folds and expands on tap', (tester) async {
