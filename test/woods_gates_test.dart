@@ -76,7 +76,7 @@ void main() {
       expect(h1.line, 'Too dark to see. Something that glows might help, and those only come out at night.');
       expect(h2.gaia, isFalse);
       expect(h3.gaia, isTrue);
-      expect(h3.line, 'The moths dance over the pond after dark.');
+      expect(h3.line, 'The moths glow on the grass south of the pond after dark.');
       expect(Gates.passes('woods_grotto'), 3);
       expect(Gates.passes('woods_boulder'), 0, reason: 'counted per gate');
       for (var i = 0; i < 3; i++) {
@@ -101,7 +101,7 @@ void main() {
       expect(woodsGoal.farewellKaela, "I'll come back.");
       expect(woodsGoal.returnLine, 'Your friends find you at the treeline.');
       expect(gateDefs['woods_brambles']!.blockedHint, 'Thorns. Something with a good nose could find a way through.');
-      expect(gateDefs['woods_boulder']!.gaiaHint, 'Someone has trapped a turtle by the pond.');
+      expect(gateDefs['woods_boulder']!.gaiaHint, 'Someone has trapped a turtle by the willow creek, east of the pond.');
     });
   });
 
@@ -366,6 +366,23 @@ void main() {
       }
       expect(objects('world2').where((o) => o['name'] == 'abilitygate'), isEmpty);
       expect(objects('world3').where((o) => o['name'] == 'abilitygate'), isEmpty);
+    });
+
+    test('Glowmoth stands on south-bank grass; the netted turtle is at willow creek', () {
+      Map creature(String species) => objects('world').firstWhere(
+          (o) => o['name'] == 'creature' && props(o)['species'] == species);
+      final moth = creature('glowmoth');
+      final turtle = creature('stoneturtle');
+      final mx = ((moth['x'] as num) + (moth['width'] as num) / 2) / 32;
+      final my = ((moth['y'] as num) + (moth['height'] as num) / 2) / 32;
+      final tx = ((turtle['x'] as num) + (turtle['width'] as num) / 2) / 32;
+      final ty = ((turtle['y'] as num) + (turtle['height'] as num) / 2) / 32;
+      expect(mx, closeTo(42.5, 0.05));
+      expect(my, closeTo(12.5, 0.05));
+      expect(tx, closeTo(56.5, 0.05));
+      expect(ty, closeTo(7.5, 0.05));
+      expect(props(turtle)['netted'], isTrue);
+      expect((mx - tx).abs() + (my - ty).abs(), greaterThan(4));
     });
 
     test('the road fragments keep their old pickup ids; the pond one is in the grotto', () {

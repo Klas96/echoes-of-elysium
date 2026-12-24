@@ -1435,9 +1435,8 @@ def map1():
     wall[50:52, 39] = True
     lv.floor = ~wall
     # Pond water (EOE-109): break the old 5×3 square. Keep the south shore near
-    # y≈9 so bank props (pebble, turtle, darkzone, grotto approach) and the
-    # glowmoth's land approach stay on grass; grow irregular lobes north into
-    # the clearing (off the story spine).
+    # y≈9 so bank props (pebble, glowmoth, darkzone, grotto approach) stay on
+    # grass; grow irregular lobes north into the clearing (off the story spine).
     water = np.zeros_like(wall)
     disk_carve(water, 43.5, 7.85, 2.15)  # main body, nudged north of old square
     disk_carve(water, 41.9, 5.7, 1.85)   # NW bay
@@ -1638,7 +1637,7 @@ def map1():
     return ts
 
 # tiles that later get creatures / moonflowers / secrets / quest props (no props there)
-WOODS_RESERVED = ((43.5, 8.5), (44, 12.5), (47.5, 20.5), (13, 19), (40, 12.5), (28, 12.5),
+WOODS_RESERVED = ((42.5, 12.5), (56.5, 7.5), (47.5, 20.5), (13, 19), (40, 12.5), (28, 12.5),
                   (24.5, 7.5), (26.5, 8), (29.5, 8.2), (26.5, 11.5), (29.5, 11.5), (27, 13.5),
                   (5.5, 21.5), (6.1, 21.2), (4.9, 22.5), (4.5, 49), (6.1, 48.6), (15.5, 36),
                   (3.5, 30.5), (13.5, 12.5), (37.5, 26), (14, 38), (13, 17), (14.5, 18.5),
@@ -1668,10 +1667,10 @@ def woods_main_gates(lv):
 def woods_creatures_and_secrets(lv, nooks):
     """M2: creatures (journal + companions) and ability-gated optional secrets
     (the main-route gates are in woods_main_gates)."""
-    # Over the pond's main body (organic lobes ~41–46, 5–9). Flying — no floor
-    # needed, but stay within ~2.5 tiles of the south bank for gate reachability.
-    creature(lv, "glowmoth", 43.5, 8.5, 1.0, was=(28.5, 21.5))
-    creature(lv, "stoneturtle", 44, 12.5, 0.6, netted=True, was=(24.5, 24.5))   # netted on the pond bank
+    # South of the pond, on walkable grass so Kaela can stand beside it.
+    # Night / quiet / befriend rules stay; wander disk stays off the water.
+    creature(lv, "glowmoth", 42.5, 12.5, 1.0, was=(28.5, 21.5))
+    creature(lv, "stoneturtle", 56.5, 7.5, 0.6, netted=True, was=(24.5, 24.5))   # netted at willow creek
     creature(lv, "vinefox", 47.5, 20.5, 1.2, was=(18.5, 40.5))     # east grove
     creature(lv, "puffcap", 13, 19, 0.0, was=(11.5, 21.5))         # mossy hollow off the west loop
     # Centre of the 2-row east pocket (creature sprite is 1 tile; (15,26)
