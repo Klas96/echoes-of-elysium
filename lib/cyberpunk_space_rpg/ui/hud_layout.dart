@@ -28,23 +28,32 @@ class HudLayout {
   /// Extra Flutter text scale on desktop (world zoom does not affect HUD).
   static const desktopTextScale = 1.15;
 
-  /// Outer inset of the top HUD (health, chips, tracker). Phone pins the
-  /// left edge so MENU / HP / XP sit on the usable screen. A left cutout
-  /// only insets the bars when it actually overlaps the top HUD band;
-  /// a mid-edge punch-hole in landscape must not shove HP/XP right.
+  /// Outer inset of the top HUD (health, chips, tracker). Phone keeps
+  /// MENU / HP / XP on the usable screen: a left cutout only insets the
+  /// bars when it actually overlaps the top HUD band, and a mid-edge
+  /// punch-hole in landscape must not shove HP/XP right. Rounded display
+  /// corners are not in [MediaQueryData.padding], so phones also keep
+  /// [phoneCornerInset] on the left so the KAELA label is not clipped.
   /// Desktop keeps the 12px margin on every side.
   ///
   /// Pass [media] from *outside* the HUD [SafeArea] so left padding is
   /// still the view inset (phone HUD owns the left edge itself).
   static EdgeInsets topHudPadding([MediaQueryData? media]) {
-    final left =
-        isTouch ? (media == null ? 0.0 : touchTopHudLeft(media)) : 12.0;
+    final left = isTouch
+        ? (media == null ? phoneCornerInset : touchTopHudLeft(media))
+        : 12.0;
     return EdgeInsets.fromLTRB(left, 12, 12, 0);
   }
+
+  /// Minimum phone left inset so the leading K in KAELA stays inside a
+  /// typical rounded corner. Android/iOS do not report corner radius as
+  /// view padding; 32 logical px clears ~64 px corners at the HUD top.
+  static const phoneCornerInset = 32.0;
 
   /// Phone left inset for the top HUD. Uses cutout bounds when Android
   /// reports them; otherwise keeps [MediaQueryData.padding] so a left
   /// system bar or unknown cutout still cannot clip the bars.
+  /// Never below [phoneCornerInset] — rounded corners clip a flush edge.
   static double touchTopHudLeft(MediaQueryData media) {
     final pad = media.padding.left;
     // Landscape phone HUD (KAELA / HP / XP / chips) sits in this top band.
@@ -67,13 +76,17 @@ class HudLayout {
         overlapsHud = true;
       }
     }
-    if (overlapsHud) return max(pad, cutoutRight);
-    if (sawLeftCutout) {
+    final double inset;
+    if (overlapsHud) {
+      inset = max(pad, cutoutRight);
+    } else if (sawLeftCutout) {
       // Hole is beside the playfield, below the bars. Drop the cutout's
       // full-edge inset; keep any leftover system-bar padding.
-      return max(0.0, pad - cutoutRight);
+      inset = max(0.0, pad - cutoutRight);
+    } else {
+      inset = pad;
     }
-    return pad;
+    return max(inset, phoneCornerInset);
   }
 
   /// Top chip row (MENU / glimmer / day-night) — larger on desktop monitors.

@@ -2907,7 +2907,8 @@ class GameHudState extends State<GameHud> {
         right: 0,
         child: Builder(builder: (hudContext) {
           // Read insets before SafeArea consumes them. Phone HUD owns the
-          // left edge so a mid-edge landscape cutout does not shove HP/XP.
+          // left edge so a mid-edge landscape cutout does not shove HP/XP,
+          // and so KAELA stays inside rounded display corners.
           final media = MediaQuery.of(hudContext);
           return SafeArea(
             bottom: false,
