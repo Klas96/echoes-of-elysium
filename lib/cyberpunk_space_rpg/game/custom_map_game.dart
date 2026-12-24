@@ -2750,13 +2750,57 @@ class _NpcDialogueLayerState extends State<_NpcDialogueLayer> {
 // Shared UI widgets
 // ---------------------------------------------------------------------------
 
-/// Top-right objective / active-jobs panel. Tap the header to fold it down
-/// to a compact chip (helps on phone) or expand it again.
+/// Top-right main-quest plate and side-job plate. Tap a header to fold both
+/// down to compact chips (helps on phone) or expand them again.
 class _MissionTracker extends StatelessWidget {
   final double maxWidth;
   final int maxJobs;
+  /// Landscape: keep the two plates in one row so the HUD stays short.
+  final bool sideBySide;
 
-  const _MissionTracker({required this.maxWidth, required this.maxJobs});
+  const _MissionTracker({
+    required this.maxWidth,
+    required this.maxJobs,
+    this.sideBySide = false,
+  });
+
+  static const _amber = Color(0xFFFFE08A);
+  static const _teal = Color(0xFF00FFCC);
+
+  void _toggle() =>
+      HudLayout.trackerCollapsed.value = !HudLayout.trackerCollapsed.value;
+
+  Widget _header({
+    required String label,
+    required Color accent,
+    required bool collapsed,
+    required int count,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
+            collapsed ? '$label · $count' : label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: accent,
+              fontSize: 8,
+              letterSpacing: 1.6,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Icon(
+          collapsed ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up,
+          size: 12,
+          color: accent.withValues(alpha: 0.85),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2771,119 +2815,132 @@ class _MissionTracker extends StatelessWidget {
         final jobs = Quests.activeJobs;
         if (obj.isEmpty && jobs.isEmpty) return const SizedBox.shrink();
         final collapsed = HudLayout.trackerCollapsed.value;
-        final label = jobs.isEmpty ? 'OBJECTIVE' : 'TRACKER';
-        final count = jobs.length + (obj.isNotEmpty ? 1 : 0);
         return ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
           child: Material(
             color: Colors.transparent,
             child: InkWell(
               key: const ValueKey('hud-tracker-toggle'),
-              onTap: () =>
-                  HudLayout.trackerCollapsed.value = !HudLayout.trackerCollapsed.value,
-              borderRadius: BorderRadius.circular(6),
-              child: Ink(
-                padding: EdgeInsets.fromLTRB(
-                  10,
-                  collapsed ? 6 : 8,
-                  10,
-                  collapsed ? 6 : 8,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.52),
-                  border: Border.all(
-                    color: const Color(0xFFFFE08A).withValues(alpha: 0.28),
-                  ),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Column(
+              onTap: _toggle,
+              child: Builder(builder: (_) {
+                final objectivePlate = obj.isEmpty
+                    ? null
+                    : KeyedSubtree(
+                        key: const ValueKey('hud-objective'),
+                        child: DialogChrome.hudTrackerShell(
+                          accent: _amber,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _header(
+                                label: 'OBJECTIVE',
+                                accent: _amber,
+                                collapsed: collapsed,
+                                count: 1,
+                              ),
+                              if (!collapsed) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  obj,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.right,
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 10,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                final jobsPlate = jobs.isEmpty
+                    ? null
+                    : KeyedSubtree(
+                        key: const ValueKey('hud-jobs'),
+                        child: DialogChrome.hudTrackerShell(
+                          accent: _teal,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _header(
+                                label: 'JOBS',
+                                accent: _teal,
+                                collapsed: collapsed,
+                                count: jobs.length,
+                              ),
+                              if (!collapsed) ...[
+                                for (final q in jobs.take(maxJobs)) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    Quests.status(q.id) == QuestStatus.done
+                                        ? '✓ ${q.title}'
+                                        : '· ${q.title}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.right,
+                                    style: TextStyle(
+                                      color: Quests.status(q.id) == QuestStatus.done
+                                          ? const Color(0xFF88FFAA)
+                                          : Colors.white70,
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Text(
+                                    Quests.instructionFor(q),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.right,
+                                    style: const TextStyle(
+                                      color: Colors.white54,
+                                      fontSize: 8.5,
+                                      height: 1.25,
+                                    ),
+                                  ),
+                                ],
+                                if (jobs.length > maxJobs) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '+${jobs.length - maxJobs} more in the journal',
+                                    style: const TextStyle(
+                                      color: Colors.white38,
+                                      fontSize: 8.5,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                if (sideBySide &&
+                    objectivePlate != null &&
+                    jobsPlate != null) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: objectivePlate),
+                      const SizedBox(width: 6),
+                      Expanded(child: jobsPlate),
+                    ],
+                  );
+                }
+                return Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            collapsed ? '$label · $count' : label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFFFFE08A),
-                              fontSize: 8,
-                              letterSpacing: 1.6,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(
-                          collapsed
-                              ? Icons.keyboard_arrow_down
-                              : Icons.keyboard_arrow_up,
-                          size: 12,
-                          color: const Color(0xFFFFE08A).withValues(alpha: 0.85),
-                        ),
-                      ],
-                    ),
-                    if (!collapsed) ...[
-                      if (obj.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          obj,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.right,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 10,
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
-                      for (final q in jobs.take(maxJobs)) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          Quests.status(q.id) == QuestStatus.done
-                              ? '✓ ${q.title}'
-                              : '· ${q.title}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.right,
-                          style: TextStyle(
-                            color: Quests.status(q.id) == QuestStatus.done
-                                ? const Color(0xFF88FFAA)
-                                : Colors.white60,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          q.hint,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.right,
-                          style: const TextStyle(
-                            color: Colors.white38,
-                            fontSize: 8.5,
-                            height: 1.25,
-                          ),
-                        ),
-                      ],
-                      if (jobs.length > maxJobs) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          '+${jobs.length - maxJobs} more in the journal',
-                          style: const TextStyle(
-                            color: Colors.white38,
-                            fontSize: 8.5,
-                          ),
-                        ),
-                      ],
-                    ],
+                    if (objectivePlate != null) objectivePlate,
+                    if (objectivePlate != null && jobsPlate != null)
+                      const SizedBox(height: 6),
+                    if (jobsPlate != null) jobsPlate,
                   ],
-                ),
-              ),
+                );
+              }),
             ),
           ),
         );
@@ -3138,6 +3195,7 @@ class GameHudState extends State<GameHud> {
                       child: _MissionTracker(
                         maxWidth: trackerWidth,
                         maxJobs: maxJobs,
+                        sideBySide: wide,
                       ),
                     ),
                   ]),

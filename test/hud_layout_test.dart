@@ -195,6 +195,29 @@ void main() {
     expect(HudLayout.dialogueOuter(phone).bottom, lessThan(HudLayout.dialogueOuter(desktop).bottom));
   });
 
+  testWidgets('main objective and side jobs sit on separate HUD plates',
+      (tester) async {
+    const size = Size(412, 915);
+    await pumpHud(tester, size);
+    expect(find.byKey(const ValueKey('hud-objective')), findsOneWidget);
+    expect(find.byKey(const ValueKey('hud-jobs')), findsOneWidget);
+    expect(find.text('OBJECTIVE'), findsOneWidget);
+    expect(find.text('JOBS'), findsOneWidget);
+    expect(
+      find.text(
+          'Mira\'s stall (trade glimmer) · job board · west road → City, then follow the lantern road south'),
+      findsOneWidget,
+    );
+    expect(find.text('· Quiet the Nest'), findsOneWidget);
+    expect(find.textContaining('Woods · long spur south'), findsOneWidget);
+    expect(find.textContaining('Job:'), findsNothing);
+
+    final objective = tester.getRect(find.byKey(const ValueKey('hud-objective')));
+    final jobs = tester.getRect(find.byKey(const ValueKey('hud-jobs')));
+    expect(objective.overlaps(jobs), isFalse);
+    expect(jobs.top, greaterThanOrEqualTo(objective.bottom));
+  });
+
   testWidgets('mission tracker folds and expands on tap', (tester) async {
     const size = Size(412, 915);
     await pumpHud(tester, size);

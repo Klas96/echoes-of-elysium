@@ -98,6 +98,22 @@ class DialogChrome {
     );
   }
 
+  /// HUD objective / jobs plate — hard-pixel neon, square corners.
+  static Widget hudTrackerShell({
+    required Color accent,
+    required Widget child,
+    EdgeInsetsGeometry? padding,
+  }) {
+    return _PixelFrame(
+      accent: accent.withValues(alpha: 0.88),
+      fill: ink.withValues(alpha: 0.88),
+      thickness: 1.5,
+      corner: 5,
+      padding: padding ?? const EdgeInsets.fromLTRB(10, 6, 10, 7),
+      child: child,
+    );
+  }
+
   /// Compact toast / farewell shell (same grammar, denser).
   static Widget toastShell({
     required Color accent,
