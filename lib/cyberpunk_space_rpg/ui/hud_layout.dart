@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 /// Shared HUD geometry so the top bar, prompts, toasts and pops never
 /// overlap at phone sizes (412x915, 360x800) or landscape (915x412).
 /// Movement is click/tap pathfinding + WASD (no on-screen joystick).
+/// Touch also hold-to-walks toward the finger while it stays down.
 class HudLayout {
   HudLayout._();
 
