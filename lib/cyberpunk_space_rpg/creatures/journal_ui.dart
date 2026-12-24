@@ -13,6 +13,7 @@ import '../game/quests.dart';
 import '../game/save_service.dart';
 import '../game/story_beats.dart';
 import '../game/well_rested.dart';
+import '../ui/area_map_view.dart';
 import '../ui/cutscenes.dart';
 import '../ui/equipment_ui.dart';
 import '../ui/shop_ui.dart';
@@ -26,7 +27,7 @@ bool get _isTouch => defaultTargetPlatform == TargetPlatform.android || defaultT
 const _teal = Color(0xFF00FFCC);
 const _ink = Color(0xFF06060F);
 
-/// In-game Menu tablet (creatures, quests, items, memories, system).
+/// In-game Menu tablet (creatures, quests, map, items, memories, system).
 /// Game screens hook [onOpenChanged] to pause and resume the engine.
 class Journal {
   static const tabCreatures = 0;
@@ -34,6 +35,8 @@ class Journal {
   static const tabItems = 2;
   static const tabMemories = 3;
   static const tabSystem = 4;
+  static const tabMap = 5;
+  static const tabLast = tabMap;
 
   static final open = ValueNotifier<bool>(false);
   /// Bumped when [show] changes tab while already open.
@@ -544,7 +547,7 @@ class _JournalPanel extends StatefulWidget {
 
 class _JournalPanelState extends State<_JournalPanel> {
   late String _sel = Journal.focus ?? Bonds.active ?? creatureOrder.first;
-  late int _tab = (Journal.focusTab ?? Journal.activeTab).clamp(0, Journal.tabSystem);
+  late int _tab = (Journal.focusTab ?? Journal.activeTab).clamp(0, Journal.tabLast);
 
   @override
   void initState() {
@@ -563,7 +566,7 @@ class _JournalPanelState extends State<_JournalPanel> {
     final t = Journal.focusTab;
     if (t == null || !mounted) return;
     setState(() {
-      _tab = t.clamp(0, Journal.tabSystem);
+      _tab = t.clamp(0, Journal.tabLast);
       Journal.activeTab = _tab;
     });
   }
@@ -594,6 +597,7 @@ class _JournalPanelState extends State<_JournalPanel> {
                   return _TabletShell(
                     child: switch (_tab) {
                       Journal.tabQuests => _questsBody(wide: wide),
+                      Journal.tabMap => _mapBody(wide: wide),
                       Journal.tabItems => _itemsBody(wide: wide),
                       Journal.tabMemories => _memoriesBody(wide: wide),
                       Journal.tabSystem => _systemBody(wide: wide),
@@ -607,6 +611,13 @@ class _JournalPanelState extends State<_JournalPanel> {
         ),
       ),
     );
+  }
+
+  Widget _mapBody({required bool wide}) {
+    return Column(children: [
+      _header(close: true),
+      const Expanded(child: AreaMapView()),
+    ]);
   }
 
   Widget _itemsBody({required bool wide}) {
@@ -757,6 +768,7 @@ class _JournalPanelState extends State<_JournalPanel> {
     return Wrap(spacing: 6, runSpacing: 4, children: [
       chip('CREATURES', Journal.tabCreatures),
       chip('QUESTS', Journal.tabQuests),
+      chip('MAP', Journal.tabMap),
       chip('ITEMS', Journal.tabItems),
       chip('MEMORIES', Journal.tabMemories),
       chip('SYSTEM', Journal.tabSystem),
@@ -1023,7 +1035,7 @@ class _SystemHint extends StatelessWidget {
             style: TextStyle(color: _inkDark, fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 2)),
         SizedBox(height: 8),
         Text(
-          'This tablet is your Menu. Esc / J closes it. Items (I) holds salvage and key items. Title Screen saves and leaves the run.',
+          'This tablet is your Menu. Esc / J closes it. MAP shows where you are and the mission pins for this area. Items (I) holds salvage and key items. Title Screen saves and leaves the run.',
           style: TextStyle(color: _inkSoft, fontSize: 12, height: 1.55),
         ),
       ]),
