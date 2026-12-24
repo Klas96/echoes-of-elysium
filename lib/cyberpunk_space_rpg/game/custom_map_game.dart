@@ -2903,8 +2903,9 @@ class GameHudState extends State<GameHud> {
                 key: ValueKey('hud-banner'),
                 child: ZoneBanner(),
               );
-              // HP/XP tracks stretch with the chip column (see barCluster).
-              // Do not put Expanded *inside* the bar — that fails layout.
+              // HP/XP tracks stay compact and flush left. Chip row width is
+              // independent (see barCluster). Do not put Expanded *inside*
+              // the bar — that fails layout.
               // Hard-pixel track — square corners, opaque ink, 1px rim.
               // heightFactor: 1 is required — loose height collapses ColoredBox
               // fill to 0px (empty track after #194).
@@ -2914,7 +2915,7 @@ class GameHudState extends State<GameHud> {
               }) {
                 final h = HudLayout.statusBarHeight;
                 return Container(
-                  width: double.infinity,
+                  width: HudLayout.statusBarWidth,
                   height: h,
                   decoration: const BoxDecoration(
                     color: Color(0xFF050814),
@@ -3024,15 +3025,15 @@ class GameHudState extends State<GameHud> {
                 },
               );
 
-              // Wide: fixed cluster width (shared by bars + chips). Portrait:
-              // Expanded fills the space beside the tracker. Avoid IntrinsicWidth
-              // (Wrap/Row intrinsic passes blew up the HUD — see #194 notes).
+              // Wide: fixed chip-cluster width. Portrait: Expanded fills the
+              // space beside the tracker. HP/XP tracks use statusBarWidth and
+              // stay flush left. Avoid IntrinsicWidth (Wrap/Row intrinsic
+              // passes blew up the HUD — see #194 notes).
               final clusterW = HudLayout.statusClusterWidth(screen);
               final chips = Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: CreatureHud(
-                  // Icon/wrap chips inside the cluster so the button row fits
-                  // the same width the bars stretch to.
+                  // Icon/wrap chips stay in the cluster; bars are shorter.
                   compact: true,
                 ),
               );
