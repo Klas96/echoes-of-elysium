@@ -7,6 +7,7 @@ import '../game/adventure.dart';
 import '../ui/app_version_label.dart';
 import '../ui/dialog_chrome.dart';
 import '../ui/hud_layout.dart';
+import '../game/game_state.dart';
 import '../game/memories.dart';
 import '../game/quests.dart';
 import '../game/save_service.dart';
@@ -802,35 +803,58 @@ class _JournalPanelState extends State<_JournalPanel> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _header(close: close),
       Expanded(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.only(top: 8, bottom: 8, right: 8),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('JOBS',
-                style: TextStyle(color: _inkDark, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 2)),
-            const SizedBox(height: 6),
-            if (Quests.activeJobs.isEmpty && Quests.turnedInCount == 0)
-              const Text(
-                'People post errands on Mira\'s board — turn them in with whoever asked. Spend glimmer at her stall for gear.',
-                style: TextStyle(color: _inkSoft, fontSize: 12, height: 1.55),
-              )
-            else ...[
-              for (final q in Quests.catalog)
-                if (Quests.status(q.id) != QuestStatus.available &&
-                    Quests.status(q.id) != QuestStatus.locked)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      '· ${q.title} — ${switch (Quests.status(q.id)) {
-                        QuestStatus.accepted => q.acceptedJournalLabel,
-                        QuestStatus.done => q.returnToLabel.toLowerCase(),
-                        QuestStatus.turnedIn => 'done',
-                        _ => '',
-                      }}',
-                      style: const TextStyle(color: _inkSoft, fontSize: 12, height: 1.4),
-                    ),
+        child: AnimatedBuilder(
+          animation: Listenable.merge([GameState.objective, Quests.revision]),
+          builder: (_, __) {
+            final mission = GameState.objective.value;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.only(top: 8, bottom: 8, right: 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('MISSION',
+                    style: TextStyle(color: _inkDark, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 2)),
+                const SizedBox(height: 6),
+                if (mission.isNotEmpty)
+                  Text(
+                    mission,
+                    style: const TextStyle(color: _inkSoft, fontSize: 12, height: 1.55),
                   ),
-            ],
-          ]),
+                const SizedBox(height: 14),
+                const Text('JOBS',
+                    style: TextStyle(color: _inkDark, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 2)),
+                const SizedBox(height: 6),
+                if (Quests.activeJobs.isEmpty && Quests.turnedInCount == 0)
+                  const Text(
+                    'People post errands on Mira\'s board — turn them in with whoever asked. Spend glimmer at her stall for gear.',
+                    style: TextStyle(color: _inkSoft, fontSize: 12, height: 1.55),
+                  )
+                else ...[
+                  for (final q in Quests.catalog)
+                    if (Quests.status(q.id) != QuestStatus.available &&
+                        Quests.status(q.id) != QuestStatus.locked)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(
+                            '· ${q.title} — ${switch (Quests.status(q.id)) {
+                              QuestStatus.accepted => q.acceptedJournalLabel,
+                              QuestStatus.done => q.returnToLabel.toLowerCase(),
+                              QuestStatus.turnedIn => 'done',
+                              _ => '',
+                            }}',
+                            style: const TextStyle(color: _inkSoft, fontSize: 12, height: 1.4),
+                          ),
+                          if (Quests.status(q.id) == QuestStatus.accepted ||
+                              Quests.status(q.id) == QuestStatus.done)
+                            Text(
+                              Quests.instructionFor(q),
+                              style: const TextStyle(color: _inkSoft, fontSize: 11, height: 1.35),
+                            ),
+                        ]),
+                      ),
+                ],
+              ]),
+            );
+          },
         ),
       ),
     ]);
@@ -959,7 +983,7 @@ class _QuestsHint extends StatelessWidget {
             style: TextStyle(color: _inkDark, fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 2)),
         SizedBox(height: 8),
         Text(
-          'Accept jobs at Lantern Town\'s board. Turn them in there when ready. Salvage and key items live under Items (I).',
+          'MISSION is the story road. JOBS are errands from Mira\'s board and people on the way — turn those in with whoever asked. Salvage and key items live under Items (I).',
           style: TextStyle(color: _inkSoft, fontSize: 12, height: 1.55),
         ),
       ]),

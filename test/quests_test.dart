@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/creatures/bonds.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/adventure.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/progression.dart';
+import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/game_state.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/quests.dart';
 import 'package:cyberpunk_space_rpg/cyberpunk_space_rpg/game/save_service.dart';
 
@@ -205,5 +206,31 @@ void main() {
     expect(Quests.onCreatureBefriended(celebrate: false), isTrue);
     expect(Quests.status('friendship_ring'), QuestStatus.turnedIn);
     expect(Progression.inventory, contains('kinship_charm'));
+  });
+
+  test('side jobs do not replace the main HUD objective', () {
+    GameState.resetMap1();
+    GameState.onNpcTalk('gaia');
+    expect(GameState.objective.value, contains('find Asha'));
+    expect(Quests.accept('moonflower_draft'), isTrue);
+    expect(GameState.objective.value, contains('find Asha'));
+    expect(GameState.objective.value, isNot(contains('Moonflower')));
+    expect(Quests.instructionFor(Quests.def('moonflower_draft')!),
+        contains('south-west trail'));
+
+    GameState.resetMap5();
+    expect(GameState.objective.value, contains('Mira\'s stall'));
+    expect(Quests.accept('city_east_nest'), isTrue);
+    expect(GameState.objective.value, contains('Mira\'s stall'));
+    expect(GameState.objective.value, isNot(contains('East Lot Nest')));
+    expect(Quests.instructionFor(Quests.def('city_east_nest')!),
+        contains('east lot'));
+
+    SaveService.data.setFlag('portalUnlocked:world');
+    SaveService.data.fragments = 2;
+    GameState.resetMap1();
+    expect(Quests.accept('drone_nest'), isTrue);
+    expect(GameState.objective.value, startsWith('Mission: take the south-east meadow road'));
+    expect(GameState.objective.value, isNot(contains('Quiet the Nest')));
   });
 }

@@ -2750,84 +2750,71 @@ class _NpcDialogueLayerState extends State<_NpcDialogueLayer> {
 // Shared UI widgets
 // ---------------------------------------------------------------------------
 
-/// Top-right objective / active-jobs panel. Tap the header to fold it down
-/// to a compact chip (helps on phone) or expand it again.
+/// Top-right main-quest plate. Jobs live in the journal and on Mira's board.
+/// Tap the header to fold it down to a compact chip (helps on phone).
 class _MissionTracker extends StatelessWidget {
   final double maxWidth;
-  final int maxJobs;
 
-  const _MissionTracker({required this.maxWidth, required this.maxJobs});
+  const _MissionTracker({required this.maxWidth});
+
+  static const _amber = Color(0xFFFFE08A);
+
+  void _toggle() =>
+      HudLayout.trackerCollapsed.value = !HudLayout.trackerCollapsed.value;
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: Listenable.merge([
         GameState.objective,
-        Quests.revision,
         HudLayout.trackerCollapsed,
       ]),
       builder: (_, __) {
         final obj = GameState.objective.value;
-        final jobs = Quests.activeJobs;
-        if (obj.isEmpty && jobs.isEmpty) return const SizedBox.shrink();
+        if (obj.isEmpty) return const SizedBox.shrink();
         final collapsed = HudLayout.trackerCollapsed.value;
-        final label = jobs.isEmpty ? 'OBJECTIVE' : 'TRACKER';
-        final count = jobs.length + (obj.isNotEmpty ? 1 : 0);
         return ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
           child: Material(
             color: Colors.transparent,
             child: InkWell(
               key: const ValueKey('hud-tracker-toggle'),
-              onTap: () =>
-                  HudLayout.trackerCollapsed.value = !HudLayout.trackerCollapsed.value,
-              borderRadius: BorderRadius.circular(6),
-              child: Ink(
-                padding: EdgeInsets.fromLTRB(
-                  10,
-                  collapsed ? 6 : 8,
-                  10,
-                  collapsed ? 6 : 8,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.52),
-                  border: Border.all(
-                    color: const Color(0xFFFFE08A).withValues(alpha: 0.28),
-                  ),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            collapsed ? '$label · $count' : label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFFFFE08A),
-                              fontSize: 8,
-                              letterSpacing: 1.6,
-                              fontWeight: FontWeight.bold,
+              onTap: _toggle,
+              child: KeyedSubtree(
+                key: const ValueKey('hud-objective'),
+                child: DialogChrome.hudTrackerShell(
+                  accent: _amber,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              collapsed ? 'OBJECTIVE · 1' : 'OBJECTIVE',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: _amber,
+                                fontSize: 8,
+                                letterSpacing: 1.6,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(
-                          collapsed
-                              ? Icons.keyboard_arrow_down
-                              : Icons.keyboard_arrow_up,
-                          size: 12,
-                          color: const Color(0xFFFFE08A).withValues(alpha: 0.85),
-                        ),
-                      ],
-                    ),
-                    if (!collapsed) ...[
-                      if (obj.isNotEmpty) ...[
+                          const SizedBox(width: 4),
+                          Icon(
+                            collapsed
+                                ? Icons.keyboard_arrow_down
+                                : Icons.keyboard_arrow_up,
+                            size: 12,
+                            color: _amber.withValues(alpha: 0.85),
+                          ),
+                        ],
+                      ),
+                      if (!collapsed) ...[
                         const SizedBox(height: 4),
                         Text(
                           obj,
@@ -2841,47 +2828,8 @@ class _MissionTracker extends StatelessWidget {
                           ),
                         ),
                       ],
-                      for (final q in jobs.take(maxJobs)) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          Quests.status(q.id) == QuestStatus.done
-                              ? '✓ ${q.title}'
-                              : '· ${q.title}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.right,
-                          style: TextStyle(
-                            color: Quests.status(q.id) == QuestStatus.done
-                                ? const Color(0xFF88FFAA)
-                                : Colors.white60,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          q.hint,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.right,
-                          style: const TextStyle(
-                            color: Colors.white38,
-                            fontSize: 8.5,
-                            height: 1.25,
-                          ),
-                        ),
-                      ],
-                      if (jobs.length > maxJobs) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          '+${jobs.length - maxJobs} more in the journal',
-                          style: const TextStyle(
-                            color: Colors.white38,
-                            fontSize: 8.5,
-                          ),
-                        ),
-                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -2948,7 +2896,6 @@ class GameHudState extends State<GameHud> {
               child: LayoutBuilder(builder: (context, box) {
               final screen = MediaQuery.sizeOf(context);
               final trackerWidth = HudLayout.trackerMaxWidth(box.maxWidth);
-              final maxJobs = HudLayout.trackerJobs(screen);
               // Wide (landscape): the zone banner sits between health and
               // tracker so it never covers the middle of the screen.
               final wide = !HudLayout.narrow(screen);
@@ -3135,10 +3082,7 @@ class GameHudState extends State<GameHud> {
                     ],
                     KeyedSubtree(
                       key: const ValueKey('hud-tracker'),
-                      child: _MissionTracker(
-                        maxWidth: trackerWidth,
-                        maxJobs: maxJobs,
-                      ),
+                      child: _MissionTracker(maxWidth: trackerWidth),
                     ),
                   ]),
                   const Align(alignment: Alignment.centerLeft, child: WellRestedChip()),
