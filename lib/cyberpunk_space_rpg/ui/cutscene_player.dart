@@ -674,30 +674,65 @@ class _CutsceneView extends StatelessWidget {
   }
 
   /// One switch per effect type; add new [CutsceneEffect.types] here.
-  /// A local effect (mask image or soft spot) draws the filtered panel again
+  /// A local effect (mask image or soft spot) draws the tinted panel again
   /// on top, cut down to the mask's alpha.
+  ///
+  /// Tint is a [srcOver] wash on top of the still. [ColorFiltered] with
+  /// screen/multiply blend flattens the picture to a solid cyan/green fill
+  /// on some Android Impeller devices, which is what hid memory5 p4 and
+  /// ending A p9.
   static Widget _applyEffect(CutsceneEffect fx, double amount, Widget child) {
     if (amount <= 0.001) return child;
-    final Widget filtered;
+    final Widget tinted;
     switch (fx.type) {
       case 'brighten':
       case 'pulse':
       case 'flash':
-        filtered = ColorFiltered(
-          colorFilter: ColorFilter.mode(fx.color.withValues(alpha: amount), BlendMode.screen),
+        tinted = _CutsceneWash(
+          color: fx.color.withValues(alpha: amount),
           child: child,
         );
       case 'darken':
-        filtered = ColorFiltered(
-          colorFilter: ColorFilter.mode(Color.lerp(Colors.white, fx.color, amount)!, BlendMode.multiply),
+        tinted = _CutsceneWash(
+          color: fx.color.withValues(alpha: amount),
           child: child,
         );
       default:
         return child;
     }
-    if (!fx.isLocal) return filtered;
-    return Stack(children: [child, _LocalMask(fx: fx, child: filtered)]);
+    if (!fx.isLocal) return tinted;
+    return Stack(children: [child, _LocalMask(fx: fx, child: tinted)]);
   }
+}
+
+/// Paints [child] (the panel still), then a translucent wash. Avoids
+/// [ColorFilter] layers that drop the bitmap on some phones.
+class _CutsceneWash extends StatelessWidget {
+  const _CutsceneWash({required this.color, required this.child});
+
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      foregroundPainter: _WashPainter(color),
+      child: child,
+    );
+  }
+}
+
+class _WashPainter extends CustomPainter {
+  const _WashPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(covariant _WashPainter oldDelegate) => oldDelegate.color != color;
 }
 
 /// Bottom-left chip: cutscene id, panel index, and the image filename so you

@@ -366,6 +366,42 @@ void main() {
       });
     }
 
+    testWidgets('memory5 p4 and ending A p9 keep the still under a wash', (tester) async {
+      tester.view.physicalSize = const Size(915, 412);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      Future<void> expectStill(String id, int panel, int line, String file) async {
+        final scene = _asset(id);
+        expect(scene.panels[panel].image, endsWith(file));
+        expect(scene.panels[panel].effects.single.isLocal, isFalse, reason: id);
+        final playback = CutscenePlayback(scene)..frozen = true;
+        playback.jumpTo(panel, time: 4, line: line, revealed: true);
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: CutscenePlayer(key: UniqueKey(), playback: playback, onFinished: () {}),
+          ),
+        ));
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: id);
+        expect(find.byType(ColorFiltered), findsNothing, reason: id);
+        expect(find.byType(Image), findsWidgets, reason: id);
+        expect(
+          tester.widgetList<Image>(find.byType(Image)).any((img) {
+            final provider = img.image;
+            return provider is AssetImage && provider.assetName.endsWith(file);
+          }),
+          isTrue,
+          reason: '$id should still show $file',
+        );
+      }
+
+      await expectStill('memory5', 3, 4, 'memory5_p4.webp');
+      await expectStill('ending_a', 8, 0, 'ending_a_p9.webp');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 4));
+    });
+
     testWidgets('SKIP and Esc finish the cutscene', (tester) async {
       for (final useKey in [false, true]) {
         var finished = 0;
